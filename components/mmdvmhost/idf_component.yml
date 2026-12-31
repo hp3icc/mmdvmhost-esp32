@@ -1,5 +1,19 @@
 dependencies:
-  espressif/usb_host_cdc_acm: "^2"
-  espressif/usb_host_ch34x_vcp: "*"
-  espressif/usb_host_cp210x_vcp: "*"
-  espressif/usb_host_ftdi_vcp: "*"
+  # Drivers USB-host (modem MMDVM por USB). Solo en targets con USB-OTG (S2/S3).
+  # En el ESP32 clasico no existe usb/usb_host.h, por eso se excluyen (variante lite).
+  espressif/usb_host_cdc_acm:
+    version: "^2"
+    rules:
+      - if: "target in [esp32s2, esp32s3]"
+  espressif/usb_host_ch34x_vcp:
+    version: "*"
+    rules:
+      - if: "target in [esp32s2, esp32s3]"
+  espressif/usb_host_cp210x_vcp:
+    version: "*"
+    rules:
+      - if: "target in [esp32s2, esp32s3]"
+  espressif/usb_host_ftdi_vcp:
+    version: "*"
+    rules:
+      - if: "target in [esp32s2, esp32s3]"
