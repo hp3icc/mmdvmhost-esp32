@@ -230,14 +230,24 @@ static esp_err_t wizard(httpd_req_t* r) {
 #if CONFIG_MMDVM_LITE
 	printf("### GET /asistente own=%d\n", (int)s_own);
 #endif
-	if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, wiz_a, wiz_b - wiz_a); }
+	if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
+#if CONFIG_MMDVM_LITE
+	for (const char* p = wiz_a; p < wiz_b; p += 512) { size_t n = (size_t)(wiz_b - p) < 512 ? (size_t)(wiz_b - p) : 512; if (httpd_resp_send_chunk(r, p, n) != ESP_OK) return ESP_FAIL; }
+	return httpd_resp_send_chunk(r, nullptr, 0); }
+#else
+	return httpd_resp_send(r, wiz_a, wiz_b - wiz_a); }
+#endif
 static esp_err_t lost(httpd_req_t* r, httpd_err_code_t) {
 #if CONFIG_MMDVM_LITE
 	printf("### 404 uri=%s\n", r->uri);
 #endif
 	if (s_own) return httpd_resp_send_404(r), ESP_FAIL;
 #if CONFIG_MMDVM_LITE
-	return wizard(r);      // lite: sirve el asistente directamente, sin redirigir a 192.168.4.1 (que el navegador sube a https)
+	// Respuesta PEQUEÑA e instantánea (un solo segmento, sin EAGAIN): dispara el portal cautivo limpio
+	// y lleva al asistente. Servir la página completa al sondeo lo hacia cerrar la conexion.
+	static const char P[] = "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=\"0;url=/asistente\"><title>MMDVM-988D</title><body style=\"font-family:sans-serif;text-align:center;padding:2em\"><h2>MMDVM-988D</h2><p><a href=\"/asistente\">Pulsa aqui para configurar</a></p>";
+	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+	return httpd_resp_send(r, P, HTTPD_RESP_USE_STRLEN);
 #else
 	httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/asistente"); return httpd_resp_send(r, "Asistente", HTTPD_RESP_USE_STRLEN);
 #endif
