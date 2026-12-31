@@ -1,0 +1,21 @@
+# Variante LITE: ESP32 clasico (WROOM/WROVER, p.ej. DevKit v1), sin PSRAM.
+# Se SUMA a sdkconfig.defaults y gana por ir despues:
+#   idf.py -D IDF_TARGET=esp32 -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.lite' build
+# Hotspot con todos los modos (DMR/YSF/P25/NXDN/DStar/M17). SIN radio de navegador.
+# Borrador inicial: se afina contra la primera build de CI.
+
+CONFIG_IDF_TARGET="esp32"
+
+# --- Sin PSRAM: el WROOM no la tiene ---
+CONFIG_SPIRAM=n
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=n
+
+# --- Sin servidor HTTPS: el panel va por HTTP plano (no hay micro de navegador) ---
+CONFIG_ESP_HTTPS_SERVER_ENABLE=n
+
+# --- Consola por el UART0 estandar del ESP32 clasico (no hay USB-JTAG como en el S3) ---
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# --- Marca de la variante para las guardas de CMake y codigo ---
+CONFIG_MMDVM_LITE=y

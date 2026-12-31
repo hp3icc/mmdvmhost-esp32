@@ -1,0 +1,65 @@
+# Compila la variante LITE (ESP32 clasico, sin PSRAM) y publica el .bin.
+# No toca la build full (S3). Solo corre en la rama 'lite'.
+name: Build lite
+on:
+  push:
+    branches: [lite]
+    paths:
+      - 'main/**'
+      - 'components/**'
+      - 'data/**'
+      - 'sdkconfig.defaults'
+      - 'sdkconfig.lite'
+      - 'partitions.csv'
+      - 'CMakeLists.txt'
+      - '.github/workflows/build-lite.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-lite
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: lite
+          submodules: recursive
+
+      - name: Compilar firmware lite (ESP-IDF v5.5.7, target esp32)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.7
+          target: esp32
+          command: >-
+            idf.py -D IDF_TARGET=esp32
+            -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.lite" build &&
+            idf.py merge-bin -o mmdvmhost-esp32-lite-completo.bin
+
+      - name: Preparar binarios
+        run: |
+          mkdir -p out
+          cp build/mmdvmhost-esp32.bin out/mmdvmhost-esp32-lite.bin
+          cp mmdvmhost-esp32-lite-completo.bin out/ 2>/dev/null || cp build/mmdvmhost-esp32-lite-completo.bin out/
+          ls -la out
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-lite
+          path: out/*.bin
+
+      # Publica los .bin en la rama 'bin-lite' para poder descargarlos facil.
+      - name: Publicar en rama bin-lite
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan bin-lite
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -maxdepth 1 -not -name '.git' -not -name 'out' -not -name '.' -exec rm -rf {} + 2>/dev/null || true
+          cp out/*.bin .
+          git add -f *.bin
+          git commit -m "Firmware lite $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -f origin bin-lite

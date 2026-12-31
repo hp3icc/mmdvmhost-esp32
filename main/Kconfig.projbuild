@@ -1,0 +1,13 @@
+menu "MMDVMHost-ESP32 lite"
+
+config MMDVM_LITE
+    bool "Variante lite (ESP32 clasico, solo hotspot, sin radio de navegador)"
+    default n
+    help
+      Activa la variante lite para placas ESP32 clasicas sin PSRAM
+      (WROOM/WROVER, p.ej. DevKit v1). Mantiene el hotspot MMDVM con todos
+      los modos pero quita la radio de navegador (audio por el movil), que
+      es lo que obliga a HTTPS + PSRAM. No afecta a la build full para S3.
+      Se activa desde sdkconfig.lite; no editar a mano.
+
+endmenu
