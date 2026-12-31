@@ -100,7 +100,7 @@ void webStart() {
 #if SOC_TEMP_SENSOR_SUPPORTED
 	temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 80); if (temperature_sensor_install(&tc, &s_ts) == ESP_OK) temperature_sensor_enable(s_ts);
 #endif
-	httpd_handle_t h; httpd_config_t c = HTTPD_DEFAULT_CONFIG(); c.stack_size = 6144; c.lru_purge_enable = true; c.max_open_sockets = 7; c.max_uri_handlers = 48; c.core_id = 0; c.send_wait_timeout = 3;
+	httpd_handle_t h; httpd_config_t c = HTTPD_DEFAULT_CONFIG(); c.stack_size = 6144; c.lru_purge_enable = true; c.max_open_sockets = 7; c.max_uri_handlers = 48; c.core_id = 0; c.send_wait_timeout = 10;      // 3s era muy corto: el envio por el AP se cortaba con EAGAIN
 	s_vm = xSemaphoreCreateMutex(); esp_err_t hs = httpd_start(&h, &c);
 #if CONFIG_MMDVM_LITE
 	printf("### web: httpd=%s heap=%u bloque=%u\n", esp_err_to_name(hs), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
