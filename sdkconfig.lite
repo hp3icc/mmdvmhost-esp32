@@ -23,5 +23,11 @@ CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8
 CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=32
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=32
 
+# --- Red al core 0, lejos de MMDVMHost (core 1, 50% CPU).
+# Sin esto, la tarea TCP/IP de lwIP cae en el core 1, se retrasa procesando ACKs
+# y el envio del AP se estanca con EAGAIN (error in send: 11). (Leccion del proyecto WF.) ---
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+CONFIG_ESP_WIFI_TASK_CORE_ID=0
+
 # --- Marca de la variante para las guardas de CMake y codigo ---
 CONFIG_MMDVM_LITE=y
