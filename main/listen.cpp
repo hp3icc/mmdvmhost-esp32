@@ -640,7 +640,11 @@ static esp_err_t diag(httpd_req_t* r) {
 	xSemaphoreTake(s_m, portMAX_DELAY); s_diag = s; xSemaphoreGive(s_m); return httpd_resp_sendstr(r, "ok");
 }
 static esp_err_t recGet(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; Rec& x = s_rec[strstr(r->uri, "rx") ? 1 : 0]; httpd_resp_set_type(r, "application/octet-stream"); return httpd_resp_send(r, (const char*)x.d, x.n * 33); }
-static esp_err_t page(httpd_req_t* r) { if (!netOwned()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/asistente"); return httpd_resp_send(r, nullptr, 0); } if (!netAuth(r)) return ESP_OK; httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, page_a, page_b - page_a); }
+static esp_err_t page(httpd_req_t* r) {
+#if CONFIG_MMDVM_LITE
+	printf("### GET page uri=%s own=%d\n", r->uri, (int)netOwned());
+#endif
+	if (!netOwned()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/asistente"); return httpd_resp_send(r, nullptr, 0); } if (!netAuth(r)) return ESP_OK; httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, page_a, page_b - page_a); }
 static esp_err_t gz(httpd_req_t* r, const char* t, const uint8_t* a, const uint8_t* b) { httpd_resp_set_type(r, t); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, (const char*)a, b - a); }
 static esp_err_t js(httpd_req_t* r) { return gz(r, "text/javascript", js_a, js_b); }
 static esp_err_t wasm(httpd_req_t* r) { return gz(r, "application/wasm", wasm_a, wasm_b); }
