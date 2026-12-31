@@ -25,6 +25,9 @@
 #include <cstring>
 #include <string>
 extern const uint8_t html_a[] asm("_binary_index_html_gz_start"), html_b[] asm("_binary_index_html_gz_end");
+#if CONFIG_MMDVM_LITE
+extern const uint8_t pl_a[] asm("_binary_panel_lite_html_gz_start"), pl_b[] asm("_binary_panel_lite_html_gz_end");
+#endif
 static void js(std::string& o, const char* s) { o += '"'; for (; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (c < 32) o += ' '; else o += c; } o += '"'; }
 #if SOC_TEMP_SENSOR_SUPPORTED
 static temperature_sensor_handle_t s_ts;
@@ -70,8 +73,15 @@ static esp_err_t root(httpd_req_t* r) {
 #if CONFIG_MMDVM_LITE
 	printf("### GET /panel conf=%d heap=%u\n", (int)netConfigured(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 #endif
+#if CONFIG_MMDVM_LITE
+	// Panel abierto, sin clave. Placa sin WiFi todavia: al asistente.
+	if (!netConfigured()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/asistente"); return httpd_resp_send(r, nullptr, 0); }
+	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, (const char*)pl_a, pl_b - pl_a);
+#else
 	if (!netConfigured()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); }
-	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, (const char*)html_a, html_b - html_a); }
+	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, (const char*)html_a, html_b - html_a);
+#endif
+}
 static esp_err_t stat(httpd_req_t* r) { std::string s = state(); httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, s.data(), s.size()); }
 extern int g_cpu[2];
 static esp_err_t sys(httpd_req_t* r) { char b[300];

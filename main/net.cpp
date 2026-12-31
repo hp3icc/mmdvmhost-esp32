@@ -30,6 +30,16 @@
 extern const char i18_a[] asm("_binary_i18n_js_gz_start"), i18_b[] asm("_binary_i18n_js_gz_end");
 extern const char wiz_a[] asm("_binary_asistente_html_gz_start"), wiz_b[] asm("_binary_asistente_html_gz_end");
 extern const char cfg_a[] asm("_binary_config_html_gz_start"), cfg_b[] asm("_binary_config_html_gz_end");
+#if CONFIG_MMDVM_LITE
+extern const char wizl_a[] asm("_binary_asistente_lite_html_gz_start"), wizl_b[] asm("_binary_asistente_lite_html_gz_end");
+extern const char cfgl_a[] asm("_binary_ajustes_lite_html_gz_start"), cfgl_b[] asm("_binary_ajustes_lite_html_gz_end");
+// Envia un recurso gzip en trozos de 512 B: en el AP del ESP32 clasico un envio grande de una vez se corta con EAGAIN.
+static esp_err_t sendGz(httpd_req_t* r, const char* a, const char* b) {
+	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
+	for (const char* p = a; p < b; p += 512) { size_t n = (size_t)(b - p) < 512 ? (size_t)(b - p) : 512; if (httpd_resp_send_chunk(r, p, n) != ESP_OK) return ESP_FAIL; }
+	return httpd_resp_send_chunk(r, nullptr, 0);
+}
+#endif
 static char s_key[64], s_call[12], s_ssid[33], s_pass[65];
 static SemaphoreHandle_t s_m;                         // protege s_ssid y s_pass
 static std::atomic<bool> s_up{false}, s_scan{false}, s_ap{true};
@@ -140,7 +150,13 @@ bool netAuth(httpd_req_t* r) {
 	return true;
 }
 static esp_err_t sendJson(httpd_req_t* r, cJSON* j) { char* s = cJSON_PrintUnformatted(j); cJSON_Delete(j); httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); esp_err_t e = httpd_resp_sendstr(r, s ? s : "{}"); cJSON_free(s); return e; }
-static esp_err_t page(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, cfg_a, cfg_b - cfg_a); }
+static esp_err_t page(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK;
+#if CONFIG_MMDVM_LITE
+	return sendGz(r, cfgl_a, cfgl_b);      // Ajustes lite: sin HTTPS ni redes rapidas
+#else
+	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, cfg_a, cfg_b - cfg_a);
+#endif
+}
 static esp_err_t wifiGet(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK;
 	cJSON* j = cJSON_CreateObject(); xSemaphoreTake(s_m, portMAX_DELAY); cJSON_AddStringToObject(j, "ssid", s_ssid); xSemaphoreGive(s_m);
@@ -228,15 +244,17 @@ static esp_err_t wifiSet(httpd_req_t* r) {
 }
 static esp_err_t wizard(httpd_req_t* r) {
 #if CONFIG_MMDVM_LITE
-	printf("### GET /asistente own=%d\n", (int)s_own);
-#endif
-	if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
-#if CONFIG_MMDVM_LITE
-	for (const char* p = wiz_a; p < wiz_b; p += 512) { size_t n = (size_t)(wiz_b - p) < 512 ? (size_t)(wiz_b - p) : 512; if (httpd_resp_send_chunk(r, p, n) != ESP_OK) return ESP_FAIL; }
-	return httpd_resp_send_chunk(r, nullptr, 0); }
+	char q[40] = ""; httpd_req_get_url_query_str(r, q, sizeof q); bool modo = strstr(q, "modo");
+	printf("### GET /asistente own=%d modo=%d\n", (int)s_own, (int)modo);
+	// Placa ya configurada: el asistente solo se reutiliza para "Cambiar modo" (con clave).
+	if (s_own && !modo) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); }
+	if (modo && !netAuth(r)) return ESP_OK;
+	return sendGz(r, wizl_a, wizl_b);
 #else
-	return httpd_resp_send(r, wiz_a, wiz_b - wiz_a); }
+	if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
+	return httpd_resp_send(r, wiz_a, wiz_b - wiz_a);
 #endif
+}
 static esp_err_t lost(httpd_req_t* r, httpd_err_code_t) {
 #if CONFIG_MMDVM_LITE
 	printf("### 404 uri=%s\n", r->uri);

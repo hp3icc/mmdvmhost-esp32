@@ -1,0 +1,103 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configurar · MMDVM</title><script src="/lang.js"></script>
+<style>:root{color-scheme:dark}body{font:16px system-ui,sans-serif;margin:0;background:#111635;color:#eef}main{max-width:30rem;margin:auto;padding:1rem}h1{font-size:1.3rem}h2{font-size:1.1rem}label{display:block;margin:.9rem 0 .3rem}input,button,select{font:inherit;box-sizing:border-box;width:100%;padding:.75rem;border-radius:8px;border:1px solid #56609c;background:#1b2150;color:inherit}input[type=checkbox],input[type=radio]{width:1.4rem;height:1.4rem;padding:0;margin:0 .6rem 0 0;flex:none}.c{display:flex;align-items:center;margin:1rem 0 .3rem;font-weight:600}button{background:#a3b18f;color:#111635;border:0;font-weight:700;margin-top:1rem}button.s{background:#39427c;color:#eef;font-weight:400;margin:.4rem 0 0}small{color:#b9c0e6;display:block;margin-top:.3rem}[hidden]{display:none!important}#er{color:#ffb4a8;min-height:1.4em;margin-top:.8rem}a{color:#c5d3b0}.modo{display:flex;align-items:center;margin:.4rem 0;font-weight:600}</style>
+<main><h1 id="h1">Configura tu hotspot</h1><div id="n"></div>
+
+<!-- ===== Alta inicial (3 pasos) ===== -->
+<form id="p1" hidden><h2>Quién eres</h2><label for="call">Indicativo</label><input id="call" required maxlength="8" pattern="[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*[0-9][A-Za-z0-9]*[A-Za-z]" autocapitalize="characters" autocomplete="off" title="Tu indicativo de radioaficionado">
+<label for="id">DMR ID (7 cifras)</label><input id="id" inputmode="numeric" pattern="[1-9][0-9]{6}" autocomplete="off"><small>Déjalo vacío si no usas DMR. Tiene que ser el tuyo, de radioid.net.</small><div class="c"><input type="checkbox" id="lg" required><label for="lg" style="margin:0">Soy radioaficionado y uso mi propio indicativo legal</label></div><small>Transmitir sin licencia, o con el indicativo de otro, no está permitido.</small><button>Seguir</button></form>
+
+<form id="p2" hidden><h2>Clave del panel</h2><label for="k1">Clave nueva (8 caracteres o más)</label><input id="k1" type="password" required minlength="8" maxlength="63" pattern="[!-~]+" title="Letras, números y signos, sin espacios ni acentos" autocomplete="new-password"><label for="k2">Repítela</label><input id="k2" type="password" required autocomplete="new-password"><small>Protege los ajustes (usuario: admin) y la WiFi de la placa. Si la olvidas, mantén pulsado BOOT 10 segundos: se borra todo.</small><button>Seguir</button></form>
+
+<form id="p3" hidden><h2>Tu WiFi</h2><button id="sc" type="button" class="s">Buscar redes</button><div id="l"></div><label for="s">Red (solo 2,4 GHz)</label><input id="s" required maxlength="32" autocapitalize="off" autocomplete="off"><label for="p">Clave de la WiFi</label><input id="p" type="password" maxlength="63" autocomplete="off"><small>Al terminar, vuelve a tu WiFi y abre <b>http://mmdvm.local</b>. Si esta página se cierra, es normal: haz eso mismo.</small><button id="go">Guardar y conectar</button></form>
+
+<section id="p4" hidden><h2 id="ft">Conectando…</h2><div id="fx"></div></section>
+
+<!-- ===== Flujo de modo (inicial opcional y "Cambiar modo") ===== -->
+<form id="m1" hidden><h2>Módem de radio</h2><p>El hotspot funciona solo con el panel, sin módem. Si le has conectado un módem MMDVM, actívalo y elige <b>un modo</b>.</p><label class="c"><input type="checkbox" id="mo"><span style="font-weight:600">Tengo un módem MMDVM conectado</span></label><div id="md" hidden><h2 style="margin-top:1.4rem">¿Qué modo quieres usar?</h2><small>Solo un modo activo a la vez. El reflector o TG se elige desde el walkie.</small><div id="modos"></div></div><button>Seguir</button></form>
+
+<form id="m2" hidden><h2 id="mt">Datos del modo</h2>
+<label for="mr">Frecuencia (MHz)</label><input id="mr" inputmode="decimal" required placeholder="433.000"><small>Entre 144–148 o 430–440 MHz. Simplex: la misma para RX y TX.</small>
+<div id="dmrB" hidden><label for="mc">Código de color (DMR)</label><input id="mc" type="number" min="0" max="15" value="1">
+<h2 style="margin-top:1.4rem">Red DMR</h2><label for="dn">Red</label><select id="dn"><option value="bm">BrandMeister</option><option value="tgif">TGIF</option><option value="adn">ADN Systems</option></select>
+<div id="dsv"><label for="dh">Servidor</label><input id="dh" value="2141.master.brandmeister.network" autocapitalize="off"><small>El número es el país: 2141 España, 3102 EE. UU., 2621 Alemania.</small></div>
+<label for="dp">Contraseña de hotspot (selfcare)</label><input id="dp" type="password" maxlength="63" autocomplete="off">
+<label for="sf">Número de este equipo (01–99)</label><input id="sf" pattern="0[1-9]|[1-9][0-9]" inputmode="numeric" maxlength="2"><small>Se añade a tu DMR ID. Distinto en cada hotspot o app que uses.</small></div>
+<div id="nxB" hidden><label for="nx">Tu NXDN ID</label><input id="nx" inputmode="numeric" maxlength="5" autocomplete="off"></div>
+<label class="c"><input type="checkbox" id="op"><span style="font-weight:600">Dejar que otros indicativos usen mi hotspot</span></label>
+<button>Guardar y activar</button></form>
+
+<div id="er" role="alert"></div><button class="s" id="bk" type="button" hidden>Atrás</button></main>
+<script>
+const $=i=>document.getElementById(i);
+const Q=new URLSearchParams(location.search), MODO=Q.has("modo");
+const MODES=[["DMR",0],["YSF",1],["P25",2],["NXDN",3],["D-Star",4],["M17",5]];
+let key="", done=false, hist=[], cur="";
+// En el alta la clave la ponemos nosotros; en "Cambiar modo" ya hay sesión Basic en el navegador.
+const H=()=>{const h={"X-MMDVM":"1"};if(key)h.Authorization="Basic "+btoa("admin:"+key);return h};
+const err=t=>$("er").textContent=t||"";
+async function post(u,o){const r=await fetch(u,{method:"POST",headers:H(),body:JSON.stringify(o)});if(!r.ok)throw Error(await r.text());}
+function go(id,back){if(cur&&back!==false)hist.push(cur);cur=id;for(const s of["p1","p2","p3","p4","m1","m2"])$(s).hidden=s!==id;$("bk").hidden=!hist.length||id==="p4";err("");const f=$(id).querySelector("input:not([type=checkbox]):not([type=radio])");if(f&&f.offsetParent)f.focus();}
+$("bk").onclick=()=>{const p=hist.pop();if(p){cur="";go(p,false);}};
+
+// ---- Pintar selector de modos ----
+let modo=0;
+function paintModes(sel){$("modos").replaceChildren(...MODES.map(([n,v])=>{const l=document.createElement("label");l.className="modo";const r=document.createElement("input");r.type="radio";r.name="modo";r.value=v;r.checked=v===sel;r.onchange=()=>modo=v;l.append(r,document.createTextNode(n));return l;}));modo=sel;}
+
+// ---- Alta inicial ----
+$("p1").onsubmit=e=>{e.preventDefault();$("call").value=$("call").value.toUpperCase();go("p2");};
+$("p2").onsubmit=e=>{e.preventDefault();if($("k1").value!==$("k2").value)return err("Las dos claves no son iguales");go("p3");};
+$("sc").onclick=async()=>{$("sc").disabled=true;$("sc").textContent="Buscando…";try{const r=await(await fetch("/api/scan",{headers:H()})).json();$("l").replaceChildren(...r.map(x=>{const b=document.createElement("button");b.className="s";b.type="button";b.textContent=x.ssid+(x.rssi<-75?" (señal débil)":"");b.onclick=()=>{$("s").value=x.ssid;$("l").replaceChildren();$("p").focus()};return b}));if(!r.length)$("l").textContent="No aparece ninguna; prueba otra vez"}catch(e){$("l").textContent="Se cortó la búsqueda; prueba otra vez"}$("sc").disabled=false;$("sc").textContent="Buscar redes"};
+$("p3").onsubmit=async e=>{e.preventDefault();$("go").disabled=true;err("");try{
+  if(!done){const k=$("k1").value;await post("/api/setup",{key:k,call:$("call").value,id:+$("id").value||0,lang:(window.LANG||"es")});key=k;done=true;}
+  await post("/api/wifi",{ssid:$("s").value,pass:$("p").value});
+}catch(x){if(!/fetch|network|load/i.test(x.message)){err(x.message);$("go").disabled=false;return}}
+go("p4");wait(0);};
+
+async function wait(n){let w=null;try{w=await(await fetch("/api/wifi",{headers:H(),signal:AbortSignal.timeout(4000)})).json()}catch(e){}
+if(w&&w.up){$("ft").textContent="¡Listo!";const a=document.createElement("a");a.href=a.textContent="http://"+w.ip+"/";const cfg=document.createElement("button");cfg.textContent="Configurar un modo ahora";cfg.onclick=()=>{hist=[];startModo();};
+  $("fx").replaceChildren("Vuelve a conectar el móvil a tu WiFi "+w.ssid+" y abre esta dirección. Apúntala:",document.createElement("br"),a,document.createElement("br"),document.createElement("br"),"Entra con el usuario admin y la clave que acabas de poner.",document.createElement("br"),document.createElement("br"),cfg);return}
+if(w&&w.reason&&n>5){go("p3",false);$("go").disabled=false;err(w.reason===201?"No encuentro esa WiFi. ¿Es de 2,4 GHz?":"No se pudo conectar: revisa la clave de la WiFi");return}
+if(!w&&n===4)$("fx").textContent="El móvil puede haberse desconectado de la placa. Espera; si no avanza, vuelve a tu WiFi y abre http://mmdvm.local.";
+if(n>30){$("ft").textContent="Sin respuesta de la placa";return}setTimeout(()=>wait(n+1),2000)}
+
+// ---- Flujo de modo ----
+async function startModo(){
+  $("h1").textContent="Configurar modo";
+  let c=null;try{c=await(await fetch("/api/modem",{headers:H()})).json()}catch(e){}
+  $("mo").checked=c?!!c.on:false; $("md").hidden=!$("mo").checked; paintModes(c?(+c.mode||0):0);
+  if(c){$("mr").value=((c.rx||433000000)/1e6).toFixed(4);$("mc").value=c.cc??1;$("op").checked=!!c.open;}
+  $("sf").value=50+Math.floor(Math.random()*49);
+  cur="";go("m1",false);$("bk").hidden=true;
+}
+$("mo").onchange=()=>$("md").hidden=!$("mo").checked;
+$("m1").onsubmit=e=>{e.preventDefault();
+  if(!$("mo").checked){saveModo(false);return;}
+  $("mt").textContent="Datos de "+MODES[modo][0];
+  $("dmrB").hidden=modo!==0; $("nxB").hidden=modo!==3;
+  go("m2");};
+$("dn").onchange=()=>{const v=$("dn").value;$("dsv").hidden=v==="tgif";$("dh").value=v==="adn"?"2131.adn.systems":"2141.master.brandmeister.network";};
+$("m2").onsubmit=e=>{e.preventDefault();saveModo(true);};
+
+async function saveModo(on){
+  err("");const sub=document.activeElement;if(sub)sub.disabled=true;
+  try{
+    if(!on){await post("/api/modem",{on:false});return finModo();}
+    const mhz=parseFloat($("mr").value);if(!(mhz>=144&&mhz<=148||mhz>=430&&mhz<=440))throw Error("La frecuencia debe estar entre 144–148 o 430–440 MHz");
+    const hz=Math.round(mhz*1e6);
+    // DMR: guardar primero la red (no reinicia), luego el módem (reinicia).
+    if(modo===0){
+      const id=+($("id").value)||0; const full=+(String(id)+($("sf").value||"01"));
+      const kinds={bm:["BrandMeister",$("dh").value],tgif:["TGIF","tgif.network"],adn:["ADN Systems",$("dh").value]};
+      const [nm,host]=kinds[$("dn").value];
+      await post("/api/nets",{i:0,kind:3,name:nm,host:host.trim(),port:62031,call:$("call").value||undefined,id:full,pass:$("dp").value});
+    }
+    if(modo===3){const v=+$("nx").value;if(v>0)await post("/api/nets",{nxdn:v});}
+    await post("/api/modem",{on:true,mode:modo,rx:hz,tx:hz,cc:+$("mc").value||1,level:50,tp:1,rp:2,open:$("op").checked,udp:""});
+    finModo();
+  }catch(x){err(x.message);if(sub)sub.disabled=false;}
+}
+function finModo(){$("h1").textContent="";for(const s of["p1","p2","p3","m1","m2"])$(s).hidden=true;$("bk").hidden=true;$("p4").hidden=false;$("ft").textContent="Guardado, la placa se reinicia…";const a=document.createElement("a");a.href=a.textContent="/";$("fx").replaceChildren("Reconecta a tu WiFi y abre el panel:",document.createElement("br"),a);}
+
+// ---- Arranque ----
+if(MODO)startModo(); else go("p1",false);
+</script></html>

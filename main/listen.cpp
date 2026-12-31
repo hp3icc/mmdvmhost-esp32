@@ -40,6 +40,9 @@
 #include <cstring>
 #include <string>
 extern const char page_a[] asm("_binary_escuchar_html_gz_start"), page_b[] asm("_binary_escuchar_html_gz_end");
+#if CONFIG_MMDVM_LITE
+extern const char pl_a[] asm("_binary_panel_lite_html_gz_start"), pl_b[] asm("_binary_panel_lite_html_gz_end");
+#endif
 extern const uint8_t js_a[] asm("_binary_voz_js_gz_start"), js_b[] asm("_binary_voz_js_gz_end"), wasm_a[] asm("_binary_voz_wasm_gz_start"), wasm_b[] asm("_binary_voz_wasm_gz_end");
 
 enum Kind : uint8_t { M17K = 1, YSFK = 2, DMRK = 3, ODTPK = 4, P25K = 5, NXDNK = 6, DSTARK = 7 };      // ODTP: terminal suscrito a un TG, sin estaticos ni PTT
@@ -644,7 +647,16 @@ static esp_err_t page(httpd_req_t* r) {
 #if CONFIG_MMDVM_LITE
 	printf("### GET page uri=%s own=%d\n", r->uri, (int)netOwned());
 #endif
-	if (!netOwned()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/asistente"); return httpd_resp_send(r, nullptr, 0); } if (!netAuth(r)) return ESP_OK; httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, page_a, page_b - page_a); }
+	if (!netOwned()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/asistente"); return httpd_resp_send(r, nullptr, 0); }
+#if CONFIG_MMDVM_LITE
+	// Lite no tiene "radio": "/" es el panel de monitoreo, abierto y sin clave.
+	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
+	for (const char* p = pl_a; p < pl_b; p += 512) { size_t n = (size_t)(pl_b - p) < 512 ? (size_t)(pl_b - p) : 512; if (httpd_resp_send_chunk(r, p, n) != ESP_OK) return ESP_FAIL; }
+	return httpd_resp_send_chunk(r, nullptr, 0);
+#else
+	if (!netAuth(r)) return ESP_OK; httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, page_a, page_b - page_a);
+#endif
+}
 static esp_err_t gz(httpd_req_t* r, const char* t, const uint8_t* a, const uint8_t* b) { httpd_resp_set_type(r, t); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, (const char*)a, b - a); }
 static esp_err_t js(httpd_req_t* r) { return gz(r, "text/javascript", js_a, js_b); }
 static esp_err_t wasm(httpd_req_t* r) { return gz(r, "application/wasm", wasm_a, wasm_b); }
