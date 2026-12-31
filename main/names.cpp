@@ -19,7 +19,8 @@ struct Rec { uint32_t key; char call[12]; char name[24]; };        // key: ID, c
 static const unsigned MAX = 128, WAIT = 16;      // ESP32 sin PSRAM: cache de nombres mas pequena
 #else
 static const unsigned MAX = 1024, WAIT = 16;
-#endif static const uint32_t NX = 0x80000000u; static const char* FILE_ = "/data/nombres.bin";
+#endif
+static const uint32_t NX = 0x80000000u; static const char* FILE_ = "/data/nombres.bin";
 static Rec* s_r; static unsigned s_n, s_new; static uint32_t s_q[WAIT]; static unsigned s_qn; static bool s_run; static std::mutex s_m;
 static std::atomic<bool> s_on{true}; static std::atomic<unsigned> s_ver{0}; static int64_t s_saved, s_hold; static unsigned s_fails;
 static int64_t secs() { return esp_timer_get_time() / 1000000; }
