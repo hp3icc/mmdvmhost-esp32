@@ -28,6 +28,7 @@ static const bool USB = true;
 static const bool USB = false;      // sin USB en el firmware, el modem va siempre por los pines
 #endif
 bool modemOn() { return s_run; }
+uint8_t modemMode() { return s_run ? s_c.mode : 0xff; }
 bool modemDuplex() { return s_run && s_c.rx != s_c.tx; }
 ModemRf modemRf() { return { uint32_t(s_c.rx), uint32_t(s_c.tx), unsigned(s_c.cc) }; }
 void modemInit() { nvs_handle_t h; size_t l = sizeof s_c; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { if (nvs_get_blob(h, "modem", &s_c, &l) != ESP_OK || l != sizeof s_c || s_c.ver != 2) s_c = DEF; if (USB && nvs_get_u8(h, "modemusb", &s_usb) != ESP_OK) s_usb = 0; nvs_close(h); } s_run = s_c.on; }

@@ -54,7 +54,12 @@ struct Store { uint32_t magic; int32_t cur; Net n[NETS]; };
 static const uint32_t MAGIC = 0x4D4C5331;
 static Store* s_cfg; static Net s_tmp; static std::atomic<bool> s_kick{false}, s_keyed{true}; static std::atomic<int> s_via{0}; static uint32_t s_fall = 0, s_good = 0; static SemaphoreHandle_t s_m; static std::atomic<uint32_t> s_gen{1};
 // Que red usa el walkie: 0 ninguna, 1 a 9 prefijo (7 = 7000214 es el TG 214 de esa red), DEFR sin prefijo.
-static const uint8_t DEFR = 10; static const int AUX = 4; static const uint32_t PRE = 1000000;
+#if CONFIG_MMDVM_LITE
+static const int AUX = 1;      // ESP32 clasico: un solo modo y una sola red; cada auxTask son 8 KB de pila
+#else
+static const int AUX = 4;
+#endif
+static const uint8_t DEFR = 10; static const uint32_t PRE = 1000000;
 static uint32_t s_nxid = 0;                             // NXDN ID del dueno, de 16 bits
 static uint8_t s_pre[NETS], s_slot[NETS];               // s_slot: 1, 2 o 3 (los dos); en simplex todo va por el 2
 static uint8_t s_auto[NETS];                             // conectar al arrancar: 0 sin elegir (solo las DMR), 1 si, 2 no
@@ -668,12 +673,26 @@ void listenInit() {
 	s_txq = xQueueCreate(24, sizeof(TxMsg)); s_q = xQueueCreateWithCaps(48, sizeof(Msg), MMDVM_CAP); s_cfg = (Store*)heap_caps_calloc(1, sizeof(Store), MMDVM_CAP);
 	for (int i = 0; i < 32; i++) s_token[i] = "0123456789abcdef"[esp_random() & 15];
 	bool ok = load(); nvsStats("al arrancar"); if (!ok) { memset(s_cfg, 0, sizeof *s_cfg); s_cfg->magic = MAGIC; s_cfg->cur = -1; }
-#if !CONFIG_MMDVM_LITE
+#if CONFIG_MMDVM_LITE
+	// sendTask es la radio de navegador (fuera en lite). listenTask es el gateway que
+	// puentea MMDVMHost con el reflector: imprescindible para cualquier modo del modem.
+	xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 0);
+#else
 	xTaskCreatePinnedToCore(sendTask, "voz", 4096, nullptr, 6, nullptr, 0); xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 0);
 #endif
 }
 // Las tareas del walkie, con la pila en la PSRAM. Solo con modem.
-void listenRadio() { if (!modemOn()) return; wiresxStart(); xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
+void listenRadio() { if (!modemOn()) return; wiresxStart();
+#if CONFIG_MMDVM_LITE
+	// Solo las tareas del modo elegido: hub/aux son de DMR, p25Task de P25; el resto de modos
+	// los puentea listenTask. Así en ESP32 clásico no se agotan la RAM ni los sockets.
+	const uint8_t md = modemMode();
+	if (md == 0) { xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
+	else if (md == 2) { xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
+#else
+	xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); }
+#endif
+}
 void listenStart(httpd_handle_t h) {
 	httpd_uri_t w = {"/ws", HTTP_GET, ws, nullptr}; w.is_websocket = true; w.ws_pre_handshake_cb = wsPre; w.ws_post_handshake_cb = wsPost; httpd_register_uri_handler(h, &w);
 	const httpd_uri_t u[] = { {"/", HTTP_GET, page, nullptr}, {"/escuchar", HTTP_GET, page, nullptr}, {"/voz.js", HTTP_GET, js, nullptr}, {"/listas.txt", HTTP_GET, listGet, nullptr}, {"/api/diag", HTTP_GET, diag, nullptr}, {"/api/diag", HTTP_POST, diag, nullptr}, {"/api/voz/tx", HTTP_GET, recGet, nullptr}, {"/api/voz/rx", HTTP_GET, recGet, nullptr}, {"/api/listas", HTTP_POST, listSet, nullptr}, {"/voz.wasm", HTTP_GET, wasm, nullptr}, {"/api/nets", HTTP_GET, netsGet, nullptr}, {"/api/nets", HTTP_POST, netsSet, nullptr} }; for (auto& x : u) httpd_register_uri_handler(h, &x);
