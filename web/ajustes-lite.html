@@ -26,7 +26,11 @@ const mhz=hz=>(hz/1e6).toFixed(4)+" MHz";
 async function loadModo(){try{const c=await(await fetch("/api/modem")).json();
   if(c.on){$("mi").innerHTML=`<div class="row"><span>Modo activo</span><b>${MODES[c.mode]||"?"}</b></div>`+
     `<div class="row"><span>Frecuencia</span><b>${mhz(c.rx)}</b></div>`+
+    `<div class="row"><span>Frecuencia TX</span><b>${mhz(c.tx)}${c.rx===c.tx?" (simplex)":" (dúplex)"}</b></div>`+
     (c.mode===0?`<div class="row"><span>Código de color</span><b>${c.cc}</b></div>`:"")+
+    (c.mode===0&&c.rx===c.tx?`<div class="row"><span>SFR</span><b>${c.sfr?"sí":"no"}</b></div>`:"")+
+    `<div class="row"><span>Corrección RX/TX</span><b>${c.orx||0} / ${c.otx||0} Hz</b></div>`+
+    `<div class="row"><span>Nivel RF</span><b>${c.level}%</b></div>`+
     `<div class="row"><span>Pines módem (TX/RX)</span><b>GPIO ${c.tp} / ${c.rp}</b></div>`+
     `<div class="row"><span>Abierto a otros</span><b>${c.open?"sí":"no"}</b></div>`+
     (c.fw?`<div class="row"><span>Firmware módem</span><b>${c.fw}</b></div>`:"");
