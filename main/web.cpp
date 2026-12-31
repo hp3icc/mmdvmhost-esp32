@@ -101,5 +101,8 @@ void webStart() {
 	s_vm = xSemaphoreCreateMutex(); if (httpd_start(&h, &c) != ESP_OK) return;
 	listenInit(); namesInit(); dapnetInit(); buscaInit(); routes(h);
 	// Aparte: crear el certificado pide mucha mas pila que la del arranque.
-	xTaskCreatePinnedToCore([](void*) { if (httpd_handle_t t = tlsStart()) routes(t); printf("### https: pila libre %u\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr)); vTaskDelete(nullptr); }, "https", 12288, nullptr, 3, nullptr, 0); xTaskCreatePinnedToCore(liveTask, "panel", 6144, nullptr, 3, nullptr, 0);
+#if !CONFIG_MMDVM_LITE
+	xTaskCreatePinnedToCore([](void*) { if (httpd_handle_t t = tlsStart()) routes(t); printf("### https: pila libre %u\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr)); vTaskDelete(nullptr); }, "https", 12288, nullptr, 3, nullptr, 0);
+#endif
+	xTaskCreatePinnedToCore(liveTask, "panel", 6144, nullptr, 3, nullptr, 0);
 }

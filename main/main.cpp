@@ -41,6 +41,7 @@ extern "C" void app_main() {
 	ESP_ERROR_CHECK(esp_netif_init()); ESP_ERROR_CHECK(esp_event_loop_create_default());
 	netStart(); modemInit(); webStart(); listenRadio();
 	esp_register_shutdown_handler(onRestart);
+	printf("### antes de mmdvmhost: interna libre=%u bloque=%u\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 	xTaskCreatePinnedToCore(hostTask, "mmdvmhost", 24576, nullptr, 10, &s_host, 1);
 	bool valid = false; uint32_t idle0 = 0, idle1 = 0; int64_t t0 = esp_timer_get_time();
 	for (int k = 0;; k++) {

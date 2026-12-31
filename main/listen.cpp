@@ -645,10 +645,16 @@ static esp_err_t gz(httpd_req_t* r, const char* t, const uint8_t* a, const uint8
 static esp_err_t js(httpd_req_t* r) { return gz(r, "text/javascript", js_a, js_b); }
 static esp_err_t wasm(httpd_req_t* r) { return gz(r, "application/wasm", wasm_a, wasm_b); }
 void listenInit() {
-	s_m = xSemaphoreCreateMutex(); s_fm = xSemaphoreCreateMutex(); s_rec = (Rec*)heap_caps_calloc(2, sizeof(Rec), MMDVM_CAP); s_txq = xQueueCreate(24, sizeof(TxMsg)); s_q = xQueueCreateWithCaps(48, sizeof(Msg), MMDVM_CAP); s_cfg = (Store*)heap_caps_calloc(1, sizeof(Store), MMDVM_CAP);
+	s_m = xSemaphoreCreateMutex(); s_fm = xSemaphoreCreateMutex();
+#if !CONFIG_MMDVM_LITE
+	s_rec = (Rec*)heap_caps_calloc(2, sizeof(Rec), MMDVM_CAP);      // grabacion para reproducir en el navegador (~16 KB): solo full
+#endif
+	s_txq = xQueueCreate(24, sizeof(TxMsg)); s_q = xQueueCreateWithCaps(48, sizeof(Msg), MMDVM_CAP); s_cfg = (Store*)heap_caps_calloc(1, sizeof(Store), MMDVM_CAP);
 	for (int i = 0; i < 32; i++) s_token[i] = "0123456789abcdef"[esp_random() & 15];
 	bool ok = load(); nvsStats("al arrancar"); if (!ok) { memset(s_cfg, 0, sizeof *s_cfg); s_cfg->magic = MAGIC; s_cfg->cur = -1; }
+#if !CONFIG_MMDVM_LITE
 	xTaskCreatePinnedToCore(sendTask, "voz", 4096, nullptr, 6, nullptr, 0); xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 0);
+#endif
 }
 // Las tareas del walkie, con la pila en la PSRAM. Solo con modem.
 void listenRadio() { if (!modemOn()) return; wiresxStart(); xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
