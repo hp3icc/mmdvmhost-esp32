@@ -36,7 +36,12 @@ jobs:
           command: >-
             idf.py -D IDF_TARGET=esp32
             -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.lite" build &&
-            idf.py merge-bin -o mmdvmhost-esp32-lite-completo.bin
+            idf.py merge-bin -o mmdvmhost-esp32-lite-completo.bin &&
+            echo "===BACKTRACE===" &&
+            xtensa-esp32-elf-addr2line -pfiaC -e build/mmdvmhost-esp32.elf
+            0x401aea8b 0x401aeab6 0x401aeb77 0x401aec86 0x401aecbd
+            0x400f6c76 0x400f7eba 0x400f29f3 0x400f3818 0x400f58d6 0x400db04b 0x4008f3ae
+            && echo "===FIN==="
 
       - name: Preparar binarios
         run: |
