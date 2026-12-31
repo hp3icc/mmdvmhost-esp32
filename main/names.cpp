@@ -27,7 +27,7 @@ static void put(char* d, size_t n, const char* s) {
 }
 static Rec* find(uint32_t k) { for (unsigned i = 0, n = s_n < MAX ? s_n : MAX; i < n; i++) if (s_r[i].key == k) return &s_r[i]; return nullptr; }
 static void save() {      // los no encontrados no se guardan: se vuelve a preguntar en el siguiente arranque
-	Rec* t = (Rec*)heap_caps_malloc(MAX * sizeof(Rec), MALLOC_CAP_SPIRAM); if (!t) return; unsigned k = 0;
+	Rec* t = (Rec*)heap_caps_malloc(MAX * sizeof(Rec), MMDVM_CAP); if (!t) return; unsigned k = 0;
 	{ std::lock_guard<std::mutex> l(s_m); unsigned n = s_n < MAX ? s_n : MAX, a = s_n < MAX ? 0 : s_n % MAX; for (unsigned i = 0; i < n; i++) { const Rec& r = s_r[(a + i) % MAX]; if (r.call[0]) t[k++] = r; } s_new = 0; s_saved = secs(); }
 	if (FILE* f = fopen("/data/nombres.tmp", "wb")) { bool ok = fwrite(t, sizeof(Rec), k, f) == k; if (fclose(f) == 0 && ok) rename("/data/nombres.tmp", FILE_); else remove("/data/nombres.tmp"); } free(t);
 }
@@ -35,7 +35,7 @@ static void save() {      // los no encontrados no se guardan: se vuelve a pregu
 static int ask(uint32_t key, Rec& r) {
 	char u[80]; snprintf(u, sizeof u, "https://radioid.net/api/%s/user/?id=%u", key & NX ? "nxdn" : "dmr", unsigned(key & ~NX)); std::string ua = std::string("mmdvmhost-esp32/") + esp_app_get_description()->version;
 	esp_http_client_config_t c = {}; c.url = u; c.user_agent = ua.c_str(); c.crt_bundle_attach = esp_crt_bundle_attach; c.timeout_ms = 8000; netDns();
-	esp_http_client_handle_t h = esp_http_client_init(&c); if (!h) return -1; int res = -1; const int N = 4096; char* b = (char*)heap_caps_malloc(N, MALLOC_CAP_SPIRAM);
+	esp_http_client_handle_t h = esp_http_client_init(&c); if (!h) return -1; int res = -1; const int N = 4096; char* b = (char*)heap_caps_malloc(N, MMDVM_CAP);
 	if (b && esp_http_client_open(h, 0) == ESP_OK && esp_http_client_fetch_headers(h) >= 0) {
 		int st = esp_http_client_get_status_code(h), n = esp_http_client_read_response(h, b, N - 1);
 		if (st == 404) res = 0;
@@ -66,7 +66,7 @@ bool nameGet(const char* id, bool nxdn, std::string& call, std::string& name) {
 	if (!s_run) { s_run = true; if (xTaskCreatePinnedToCore(task, "nombres", 8192, nullptr, 2, nullptr, 0) != pdPASS) { s_run = false; s_qn = 0; s_hold = secs() + 30; } } return false;
 }
 void namesInit() {
-	s_r = (Rec*)heap_caps_calloc(MAX, sizeof(Rec), MALLOC_CAP_SPIRAM); if (!s_r) return; nvs_handle_t h; uint8_t v = 1; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { nvs_get_u8(h, "names", &v); nvs_close(h); } s_on = v != 0;
+	s_r = (Rec*)heap_caps_calloc(MAX, sizeof(Rec), MMDVM_CAP); if (!s_r) return; nvs_handle_t h; uint8_t v = 1; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { nvs_get_u8(h, "names", &v); nvs_close(h); } s_on = v != 0;
 	if (FILE* f = fopen(FILE_, "rb")) { s_n = fread(s_r, sizeof(Rec), MAX, f); fclose(f); for (unsigned i = 0; i < s_n; i++) s_r[i].call[11] = s_r[i].name[23] = 0; }
 }
 static esp_err_t get(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; unsigned n = 0; if (s_r) { std::lock_guard<std::mutex> l(s_m); for (unsigned i = 0; i < s_n && i < MAX; i++) n += s_r[i].call[0] != 0; } char b[48]; snprintf(b, sizeof b, "{\"on\":%s,\"n\":%u}", s_on ? "true" : "false", n); httpd_resp_set_type(r, "application/json"); return httpd_resp_sendstr(r, b); }

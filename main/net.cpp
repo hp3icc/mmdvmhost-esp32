@@ -197,7 +197,7 @@ static void cableFeed(Cable& c, const uint8_t* t, int k) {
 }
 static void cableTask(void*) {
 	langLoad(); vTaskDelay(pdMS_TO_TICKS(3000));      // que haya arrancado todo lo demas
-	Cable usb = { (char*)heap_caps_malloc(CABLE_N, MALLOC_CAP_SPIRAM), 0, false }, ser = { (char*)heap_caps_malloc(CABLE_N, MALLOC_CAP_SPIRAM), 0, false };
+	Cable usb = { (char*)heap_caps_malloc(CABLE_N, MMDVM_CAP), 0, false }, ser = { (char*)heap_caps_malloc(CABLE_N, MMDVM_CAP), 0, false };
 	const bool uart = uart_driver_install(UART_NUM_0, 2048, 0, 0, nullptr, 0) == ESP_OK;
 	for (;;) { uint8_t t[64];
 		int k = 0;

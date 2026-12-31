@@ -26,7 +26,7 @@ static bool valid(const std::string& s) {
 static std::string generate() {
 	mbedtls_pk_context k; mbedtls_x509write_cert w; mbedtls_pk_init(&k); mbedtls_x509write_crt_init(&w); std::string out; unsigned char ser[16]; esp_fill_random(ser, sizeof ser); ser[0] = (ser[0] & 0x7f) | 1;
 	mbedtls_x509_san_list san = {}; san.node.type = MBEDTLS_X509_SAN_DNS_NAME; san.node.san.unstructured_name.p = (unsigned char*)"mmdvm.local"; san.node.san.unstructured_name.len = 11;
-	char* b = (char*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM); if (!b) return out;
+	char* b = (char*)heap_caps_malloc(4096, MMDVM_CAP); if (!b) return out;
 	mbedtls_x509write_crt_set_version(&w, MBEDTLS_X509_CRT_VERSION_3); mbedtls_x509write_crt_set_md_alg(&w, MBEDTLS_MD_SHA256);
 	if (mbedtls_pk_setup(&k, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) == 0 && mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(k), rnd, nullptr) == 0) {
 		mbedtls_x509write_crt_set_subject_key(&w, &k); mbedtls_x509write_crt_set_issuer_key(&w, &k);

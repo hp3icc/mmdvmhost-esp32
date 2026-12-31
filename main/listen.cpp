@@ -620,16 +620,16 @@ void listenLeaveYsf() { xSemaphoreTake(s_m, portMAX_DELAY); Net* w = webNet(); b
 // Listas de reflectores: la que se haya subido a la memoria de datos o, si no hay, la que trae el firmware.
 extern const char lst_a[] asm("_binary_listas_gz_start"), lst_b[] asm("_binary_listas_gz_end");
 uint8_t* listenList(size_t& n) {
-	n = 0; FILE* f = strcmp(netNs(), "hs") ? nullptr : fopen("/data/listas.gz", "rb"); if (f) { fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); } else n = lst_b - lst_a; uint8_t* b = (uint8_t*)heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+	n = 0; FILE* f = strcmp(netNs(), "hs") ? nullptr : fopen("/data/listas.gz", "rb"); if (f) { fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); } else n = lst_b - lst_a; uint8_t* b = (uint8_t*)heap_caps_malloc(n, MMDVM_CAP);
 	if (f) { if (b && fread(b, 1, n, f) != n) { free(b); b = nullptr; } fclose(f); } else if (b) memcpy(b, lst_a, n); return b;
 }
 static esp_err_t listGet(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK; FILE* f = strcmp(netNs(), "hs") ? nullptr : fopen("/data/listas.gz", "rb"); httpd_resp_set_type(r, "text/plain; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); if (!f) return httpd_resp_send(r, lst_a, lst_b - lst_a); httpd_resp_set_hdr(r, "Cache-Control", "max-age=3600");
-	char* b = (char*)heap_caps_malloc(4096, MALLOC_CAP_SPIRAM); size_t n; esp_err_t e = b ? ESP_OK : ESP_FAIL; while (e == ESP_OK && (n = fread(b, 1, 4096, f)) > 0) e = httpd_resp_send_chunk(r, b, n); fclose(f); free(b); return e == ESP_OK ? httpd_resp_send_chunk(r, nullptr, 0) : ESP_FAIL;
+	char* b = (char*)heap_caps_malloc(4096, MMDVM_CAP); size_t n; esp_err_t e = b ? ESP_OK : ESP_FAIL; while (e == ESP_OK && (n = fread(b, 1, 4096, f)) > 0) e = httpd_resp_send_chunk(r, b, n); fclose(f); free(b); return e == ESP_OK ? httpd_resp_send_chunk(r, nullptr, 0) : ESP_FAIL;
 }
 static esp_err_t listSet(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK; size_t len = r->content_len, got = 0; if (len < 20 || len > 100000) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Tamano no valido");
-	char* b = (char*)heap_caps_malloc(len, MALLOC_CAP_SPIRAM); if (!b) return httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, "Fallo interno de la placa; prueba otra vez"); while (got < len) { int k = httpd_req_recv(r, b + got, len - got); if (k <= 0) { free(b); return ESP_FAIL; } got += k; }
+	char* b = (char*)heap_caps_malloc(len, MMDVM_CAP); if (!b) return httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, "Fallo interno de la placa; prueba otra vez"); while (got < len) { int k = httpd_req_recv(r, b + got, len - got); if (k <= 0) { free(b); return ESP_FAIL; } got += k; }
 	bool ok = b[0] == 0x1f && uint8_t(b[1]) == 0x8b; if (ok) { FILE* f = fopen("/data/listas.tmp", "wb"); ok = f && fwrite(b, 1, len, f) == len; if (f && fclose(f) != 0) ok = false; ok = ok && rename("/data/listas.tmp", "/data/listas.gz") == 0; if (ok) wiresxReload(); } free(b); return ok ? httpd_resp_sendstr(r, "ok") : httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, "Fallo interno de la placa; prueba otra vez");
 }
 // Informe del microfono que manda la pagina: solo en RAM, el ultimo.
@@ -645,13 +645,13 @@ static esp_err_t gz(httpd_req_t* r, const char* t, const uint8_t* a, const uint8
 static esp_err_t js(httpd_req_t* r) { return gz(r, "text/javascript", js_a, js_b); }
 static esp_err_t wasm(httpd_req_t* r) { return gz(r, "application/wasm", wasm_a, wasm_b); }
 void listenInit() {
-	s_m = xSemaphoreCreateMutex(); s_fm = xSemaphoreCreateMutex(); s_rec = (Rec*)heap_caps_calloc(2, sizeof(Rec), MALLOC_CAP_SPIRAM); s_txq = xQueueCreate(24, sizeof(TxMsg)); s_q = xQueueCreateWithCaps(48, sizeof(Msg), MALLOC_CAP_SPIRAM); s_cfg = (Store*)heap_caps_calloc(1, sizeof(Store), MALLOC_CAP_SPIRAM);
+	s_m = xSemaphoreCreateMutex(); s_fm = xSemaphoreCreateMutex(); s_rec = (Rec*)heap_caps_calloc(2, sizeof(Rec), MMDVM_CAP); s_txq = xQueueCreate(24, sizeof(TxMsg)); s_q = xQueueCreateWithCaps(48, sizeof(Msg), MMDVM_CAP); s_cfg = (Store*)heap_caps_calloc(1, sizeof(Store), MMDVM_CAP);
 	for (int i = 0; i < 32; i++) s_token[i] = "0123456789abcdef"[esp_random() & 15];
 	bool ok = load(); nvsStats("al arrancar"); if (!ok) { memset(s_cfg, 0, sizeof *s_cfg); s_cfg->magic = MAGIC; s_cfg->cur = -1; }
 	xTaskCreatePinnedToCore(sendTask, "voz", 4096, nullptr, 6, nullptr, 0); xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 0);
 }
 // Las tareas del walkie, con la pila en la PSRAM. Solo con modem.
-void listenRadio() { if (!modemOn()) return; wiresxStart(); xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MALLOC_CAP_SPIRAM); xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MALLOC_CAP_SPIRAM); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MALLOC_CAP_SPIRAM); } }
+void listenRadio() { if (!modemOn()) return; wiresxStart(); xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
 void listenStart(httpd_handle_t h) {
 	httpd_uri_t w = {"/ws", HTTP_GET, ws, nullptr}; w.is_websocket = true; w.ws_pre_handshake_cb = wsPre; w.ws_post_handshake_cb = wsPost; httpd_register_uri_handler(h, &w);
 	const httpd_uri_t u[] = { {"/", HTTP_GET, page, nullptr}, {"/escuchar", HTTP_GET, page, nullptr}, {"/voz.js", HTTP_GET, js, nullptr}, {"/listas.txt", HTTP_GET, listGet, nullptr}, {"/api/diag", HTTP_GET, diag, nullptr}, {"/api/diag", HTTP_POST, diag, nullptr}, {"/api/voz/tx", HTTP_GET, recGet, nullptr}, {"/api/voz/rx", HTTP_GET, recGet, nullptr}, {"/api/listas", HTTP_POST, listSet, nullptr}, {"/voz.wasm", HTTP_GET, wasm, nullptr}, {"/api/nets", HTTP_GET, netsGet, nullptr}, {"/api/nets", HTTP_POST, netsSet, nullptr} }; for (auto& x : u) httpd_register_uri_handler(h, &x);

@@ -36,7 +36,7 @@ static char* s_txt; static std::vector<Room> s_r;
 static bool load() {
 	if (s_txt && !s_old) return !s_r.empty(); s_old = false; s_r.clear(); free(s_txt); s_txt = nullptr;
 	size_t n = 0; uint8_t* z = listenList(n); if (!z) return false; size_t out = n > 18 ? z[n - 4] | z[n - 3] << 8 | z[n - 2] << 16 | size_t(z[n - 1]) << 24 : 0;
-	tinfl_decompressor* t = (tinfl_decompressor*)heap_caps_malloc(sizeof(tinfl_decompressor), MALLOC_CAP_SPIRAM); if (out && out < 600000) s_txt = (char*)heap_caps_malloc(out + 1, MALLOC_CAP_SPIRAM); bool ok = false;
+	tinfl_decompressor* t = (tinfl_decompressor*)heap_caps_malloc(sizeof(tinfl_decompressor), MMDVM_CAP); if (out && out < 600000) s_txt = (char*)heap_caps_malloc(out + 1, MMDVM_CAP); bool ok = false;
 	if (t && s_txt && z[3] == 0) { tinfl_init(t); size_t a = n - 18, b = out; ok = tinfl_decompress(t, z + 10, &a, (mz_uint8*)s_txt, (mz_uint8*)s_txt, &b, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF) == TINFL_STATUS_DONE && b == out; }
 	free(t); free(z); if (!ok) { free(s_txt); s_txt = nullptr; return false; } s_txt[out] = 0;
 	for (char* p = s_txt; p && *p;) { char* e = strchr(p, '\n'); if (e) *e = 0; if (p[0] == 'Y' && p[1] == ';') { char* f[5]; int k = 0; for (char* q = p + 1; q && k < 5; q = strchr(q, ';')) { *q++ = 0; f[k++] = q; } if (k == 5 && strlen(f[0]) == 5) s_r.push_back({f[0], f[1], f[2], f[3], uint16_t(atoi(f[4]))}); } p = e ? e + 1 : nullptr; }

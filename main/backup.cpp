@@ -60,7 +60,7 @@ static esp_err_t set(httpd_req_t* r) {
 	// Sin clave propia, la WiFi del fichero daria la placa por configurada con una clave que nadie ha visto.
 	if (!netOwned()) return httpd_resp_send_err(r, HTTPD_403_FORBIDDEN, "Pon antes la clave de la placa en el asistente");
 	const size_t len = r->content_len; if (!len || len > MAXFILE) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Ese fichero no es una copia de la configuracion");
-	char* b = (char*)heap_caps_malloc(len + 1, MALLOC_CAP_SPIRAM); if (!b) return httpd_resp_send_500(r);
+	char* b = (char*)heap_caps_malloc(len + 1, MMDVM_CAP); if (!b) return httpd_resp_send_500(r);
 	for (size_t n = 0; n < len;) { int k = httpd_req_recv(r, b + n, len - n); if (k <= 0) { free(b); return ESP_FAIL; } n += k; }
 	b[len] = 0; cJSON* j = cJSON_Parse(b); free(b);
 	const cJSON *ver = cJSON_GetObjectItem(j, "mmdvm-config"), *a = cJSON_GetObjectItem(j, "ajustes"), *o;
