@@ -166,7 +166,13 @@ static void wifiGo() { s_reason = 0; esp_wifi_disconnect(); vTaskDelay(pdMS_TO_T
 static char s_lang[3];      // idioma de las paginas: es, en o vacio (el del navegador)
 static bool langSave(const char* l) { if (!l || (strcmp(l, "es") && strcmp(l, "en"))) return false; nvs_handle_t h; esp_err_t e = nvs_open(netNs(), NVS_READWRITE, &h); if (e == ESP_OK) { e = nvs_set_str(h, "lang", l); if (e == ESP_OK) e = nvs_commit(h); nvs_close(h); } if (e == ESP_OK) strlcpy(s_lang, l, sizeof s_lang); return e == ESP_OK; }
 static void langLoad() { nvs_handle_t h; size_t l = sizeof s_lang; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { if (nvs_get_str(h, "lang", s_lang, &l) != ESP_OK) s_lang[0] = 0; nvs_close(h); } }
-static esp_err_t langGet(httpd_req_t* r) { char b[40]; int n = snprintf(b, sizeof b, "globalThis.LANG0=\"%s\";", s_lang); httpd_resp_set_type(r, "text/javascript"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, b, n); }
+static esp_err_t langGet(httpd_req_t* r) { char b[80]; int n = snprintf(b, sizeof b,
+#if CONFIG_MMDVM_LITE
+	"globalThis.__NOSSL__=1;globalThis.LANG0=\"%s\";"      // lite: sin https, no redirigir desde voz.js
+#else
+	"globalThis.LANG0=\"%s\";"
+#endif
+	, s_lang); httpd_resp_set_type(r, "text/javascript"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, b, n); }
 static esp_err_t langSet(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; char b[4] = {}; if (r->content_len != 2 || httpd_req_recv(r, b, 2) != 2 || !langSave(b)) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Datos no validos"); return httpd_resp_sendstr(r, "ok"); }
 static esp_err_t i18n(httpd_req_t* r) { httpd_resp_set_type(r, "text/javascript; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); httpd_resp_set_hdr(r, "Cache-Control", "no-cache"); return httpd_resp_send(r, i18_a, i18_b - i18_a); }
 static const char* ownSave(const char* k, const char* c) {
@@ -217,8 +223,16 @@ static esp_err_t wifiSet(httpd_req_t* r) {
 	const char* no = wifiSave(s, p); cJSON_Delete(j); memset(b, 0, sizeof b); if (no) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, no);
 	httpd_resp_sendstr(r, "ok"); vTaskDelay(pdMS_TO_TICKS(300)); wifiGo(); return ESP_OK;
 }
-static esp_err_t wizard(httpd_req_t* r) { if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, wiz_a, wiz_b - wiz_a); }
-static esp_err_t lost(httpd_req_t* r, httpd_err_code_t) { if (s_own) return httpd_resp_send_404(r), ESP_FAIL; httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/asistente"); return httpd_resp_send(r, "Asistente", HTTPD_RESP_USE_STRLEN); }
+static esp_err_t wizard(httpd_req_t* r) {
+#if CONFIG_MMDVM_LITE
+	printf("### GET /asistente own=%d\n", (int)s_own);
+#endif
+	if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, wiz_a, wiz_b - wiz_a); }
+static esp_err_t lost(httpd_req_t* r, httpd_err_code_t) {
+#if CONFIG_MMDVM_LITE
+	printf("### 404 uri=%s\n", r->uri);
+#endif
+	if (s_own) return httpd_resp_send_404(r), ESP_FAIL; httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/asistente"); return httpd_resp_send(r, "Asistente", HTTPD_RESP_USE_STRLEN); }
 // Pone dueno a la placa: a partir de aqui todo pide la clave.
 static esp_err_t setup(httpd_req_t* r) {
 	if (s_own) return httpd_resp_send_err(r, HTTPD_403_FORBIDDEN, "La placa ya esta configurada"); if (!netAuth(r)) return ESP_OK; char b[256]; int n = 0; if (r->content_len >= sizeof b) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Demasiado largo");

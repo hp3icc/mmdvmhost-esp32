@@ -67,6 +67,9 @@ static esp_err_t stream(httpd_req_t* r) {
 }
 static esp_err_t root(httpd_req_t* r) {
 	
+#if CONFIG_MMDVM_LITE
+	printf("### GET /panel conf=%d heap=%u\n", (int)netConfigured(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+#endif
 	if (!netConfigured()) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); }
 	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, (const char*)html_a, html_b - html_a); }
 static esp_err_t stat(httpd_req_t* r) { std::string s = state(); httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, s.data(), s.size()); }
@@ -98,7 +101,11 @@ void webStart() {
 	temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 80); if (temperature_sensor_install(&tc, &s_ts) == ESP_OK) temperature_sensor_enable(s_ts);
 #endif
 	httpd_handle_t h; httpd_config_t c = HTTPD_DEFAULT_CONFIG(); c.stack_size = 6144; c.lru_purge_enable = true; c.max_open_sockets = 7; c.max_uri_handlers = 48; c.core_id = 0; c.send_wait_timeout = 3;
-	s_vm = xSemaphoreCreateMutex(); if (httpd_start(&h, &c) != ESP_OK) return;
+	s_vm = xSemaphoreCreateMutex(); esp_err_t hs = httpd_start(&h, &c);
+#if CONFIG_MMDVM_LITE
+	printf("### web: httpd=%s heap=%u bloque=%u\n", esp_err_to_name(hs), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+#endif
+	if (hs != ESP_OK) return;
 	listenInit(); namesInit(); dapnetInit(); buscaInit(); routes(h);
 	// Aparte: crear el certificado pide mucha mas pila que la del arranque.
 #if !CONFIG_MMDVM_LITE
