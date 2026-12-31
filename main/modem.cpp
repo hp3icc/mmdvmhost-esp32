@@ -16,7 +16,11 @@
 extern const char ini_a[] asm("_binary_MMDVM_ini_start"), ini_b[] asm("_binary_MMDVM_ini_end");
 static const char* RADIO = "/data/radio.ini";
 struct Modem { uint8_t ver, on, cc, open, level, tp, rp, mode; uint32_t rx, tx; int32_t orx, otx; char udp[32]; };      // mode: 0=DMR 1=YSF 2=P25 3=NXDN 4=D-Star 5=M17
+#if CONFIG_MMDVM_LITE
+static const Modem DEF = {2, 0, 1, 0, 50, 17, 16, 0, 433000000, 433000000, 0, 0, ""};      // UART1 a GPIO17(TX)/16(RX): libres en ESP32 clasico
+#else
 static const Modem DEF = {2, 0, 1, 0, 50, 1, 2, 0, 433000000, 433000000, 0, 0, ""};
+#endif
 static Modem s_c = DEF; static uint8_t s_usb; static bool s_run;      // s_run: como arranco, hasta el proximo reinicio
 #if CONFIG_MMDVM_USB_MODEM
 static const bool USB = true;
@@ -59,13 +63,23 @@ static esp_err_t get(httpd_req_t* r) {
 }
 // Solo 144-148 y 430-440 MHz: lo comun a los hotspots y a las bandas de aficionado.
 static bool band(double f) { return (f >= 144e6 && f <= 148e6) || (f >= 430e6 && f <= 440e6); }
+#if CONFIG_MMDVM_LITE
+// ESP32 clasico: fuera el flash (6-11), la consola UART0 (1,3), los de solo entrada (34-39) y los que no existen.
+static bool pinOk(double p) { int g = (int)p; static const int ok[] = {4, 5, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33}; for (int x : ok) if (g == x) return true; return false; }
+#else
 static bool pinOk(double p) { return (p >= 1 && p <= 18) || p == 21; }      // libres en cualquier ESP32-S3: ni memoria, ni USB, ni arranque
+#endif
 static esp_err_t set(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK; char b[384]; int n = 0; if (r->content_len >= sizeof b) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Demasiado largo");
 	while (n < (int)r->content_len) { int k = httpd_req_recv(r, b + n, r->content_len - n); if (k <= 0) return ESP_FAIL; n += k; } b[n] = 0;
 	cJSON* j = cJSON_Parse(b); Modem c = s_c; auto num = [&](const char* k, double d) { const cJSON* v = cJSON_GetObjectItem(j, k); return cJSON_IsNumber(v) && std::isfinite(v->valuedouble) ? v->valuedouble : d; };
 	double rx = num("rx", c.rx), tx = num("tx", c.tx), orx = num("orx", c.orx), otx = num("otx", c.otx), cc = num("cc", c.cc), lv = num("level", c.level), tp = num("tp", c.tp), rp = num("rp", c.rp), md = num("mode", c.mode); const cJSON *on = cJSON_GetObjectItem(j, "on"), *op = cJSON_GetObjectItem(j, "open"), *us = cJSON_GetObjectItem(j, "usb"); const uint8_t usb = USB && cJSON_IsBool(us) ? cJSON_IsTrue(us) : s_usb; const char* u = cJSON_GetStringValue(cJSON_GetObjectItem(j, "udp")); std::string call; uint32_t id; listenOwner(call, id);
-	const char* no = !j ? "Datos no validos" : !band(rx) || !band(tx) ? "La frecuencia debe estar entre 144 y 148 o entre 430 y 440 MHz" : cc < 0 || cc > 15 ? "El código de color va de 0 a 15" : fabs(orx) > 5000 || fabs(otx) > 5000 ? "La corrección no puede pasar de 5000 Hz" : lv < 1 || lv > 100 ? "La potencia va de 1 a 100" : !pinOk(tp) || !pinOk(rp) || tp == rp ? "Pines no válidos: del 1 al 18 o el 21, y distintos" : md < 0 || md > 5 ? "Modo no valido" : cJSON_IsTrue(on) && call.empty() ? "Falta tu indicativo" : nullptr;
+	const char* no = !j ? "Datos no validos" : !band(rx) || !band(tx) ? "La frecuencia debe estar entre 144 y 148 o entre 430 y 440 MHz" : cc < 0 || cc > 15 ? "El código de color va de 0 a 15" : fabs(orx) > 5000 || fabs(otx) > 5000 ? "La corrección no puede pasar de 5000 Hz" : lv < 1 || lv > 100 ? "La potencia va de 1 a 100" : !pinOk(tp) || !pinOk(rp) || tp == rp ?
+#if CONFIG_MMDVM_LITE
+		"Pines no válidos. En ESP32 usa 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33 (TX y RX distintos)" :
+#else
+		"Pines no válidos: del 1 al 18 o el 21, y distintos" :
+#endif md < 0 || md > 5 ? "Modo no valido" : cJSON_IsTrue(on) && call.empty() ? "Falta tu indicativo" : nullptr;
 	if (!no && u && *u) { unsigned a[5]; char x; if (strlen(u) >= sizeof c.udp || sscanf(u, "%u.%u.%u.%u:%u%c", a, a + 1, a + 2, a + 3, a + 4, &x) != 5 || a[0] > 255 || a[1] > 255 || a[2] > 255 || a[3] > 255 || !a[4] || a[4] > 65535) no = "Datos no validos"; }
 	if (!no) { if (cJSON_IsBool(on)) c.on = cJSON_IsTrue(on); if (cJSON_IsBool(op)) c.open = cJSON_IsTrue(op); if (u) { memset(c.udp, 0, sizeof c.udp); strlcpy(c.udp, u, sizeof c.udp); } c.rx = rx; c.tx = tx; c.orx = orx; c.otx = otx; c.cc = cc; c.level = lv; c.tp = tp; c.rp = rp; c.mode = (uint8_t)md; }
 	cJSON_Delete(j); if (no) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, no);

@@ -17,6 +17,7 @@
 
 <form id="m2" hidden><h2 id="mt">Datos del modo</h2>
 <label for="mr">Frecuencia (MHz)</label><input id="mr" inputmode="decimal" required placeholder="433.000"><small>Entre 144–148 o 430–440 MHz. Simplex: la misma para RX y TX.</small>
+<label for="pt">Pin TX de la placa → RX del módem (GPIO)</label><input id="pt" inputmode="numeric" value="17"><label for="pr">Pin RX de la placa → TX del módem (GPIO)</label><input id="pr" inputmode="numeric" value="16"><small>UART del módem. Libres en ESP32 clásico: 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33.</small>
 <div id="dmrB" hidden><label for="mc">Código de color (DMR)</label><input id="mc" type="number" min="0" max="15" value="1">
 <h2 style="margin-top:1.4rem">Red DMR</h2><label for="dn">Red</label><select id="dn"><option value="bm">BrandMeister</option><option value="tgif">TGIF</option><option value="adn">ADN Systems</option></select>
 <div id="dsv"><label for="dh">Servidor</label><input id="dh" value="2141.master.brandmeister.network" autocapitalize="off"><small>El número es el país: 2141 España, 3102 EE. UU., 2621 Alemania.</small></div>
@@ -65,7 +66,7 @@ async function startModo(){
   $("h1").textContent="Configurar modo";
   let c=null;try{c=await(await fetch("/api/modem",{headers:H()})).json()}catch(e){}
   $("mo").checked=c?!!c.on:false; $("md").hidden=!$("mo").checked; paintModes(c?(+c.mode||0):0);
-  if(c){$("mr").value=((c.rx||433000000)/1e6).toFixed(4);$("mc").value=c.cc??1;$("op").checked=!!c.open;}
+  if(c){$("mr").value=((c.rx||433000000)/1e6).toFixed(4);$("mc").value=c.cc??1;$("op").checked=!!c.open;$("pt").value=c.tp??17;$("pr").value=c.rp??16;}
   $("sf").value=50+Math.floor(Math.random()*49);
   cur="";go("m1",false);$("bk").hidden=true;
 }
@@ -92,7 +93,7 @@ async function saveModo(on){
       await post("/api/nets",{i:0,kind:3,name:nm,host:host.trim(),port:62031,call:$("call").value||undefined,id:full,pass:$("dp").value});
     }
     if(modo===3){const v=+$("nx").value;if(v>0)await post("/api/nets",{nxdn:v});}
-    await post("/api/modem",{on:true,mode:modo,rx:hz,tx:hz,cc:+$("mc").value||1,level:50,tp:1,rp:2,open:$("op").checked,udp:""});
+    await post("/api/modem",{on:true,mode:modo,rx:hz,tx:hz,cc:+$("mc").value||1,level:50,tp:+$("pt").value||17,rp:+$("pr").value||16,open:$("op").checked,udp:""});
     finModo();
   }catch(x){err(x.message);if(sub)sub.disabled=false;}
 }

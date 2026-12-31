@@ -27,6 +27,7 @@ async function loadModo(){try{const c=await(await fetch("/api/modem")).json();
   if(c.on){$("mi").innerHTML=`<div class="row"><span>Modo activo</span><b>${MODES[c.mode]||"?"}</b></div>`+
     `<div class="row"><span>Frecuencia</span><b>${mhz(c.rx)}</b></div>`+
     (c.mode===0?`<div class="row"><span>Código de color</span><b>${c.cc}</b></div>`:"")+
+    `<div class="row"><span>Pines módem (TX/RX)</span><b>GPIO ${c.tp} / ${c.rp}</b></div>`+
     `<div class="row"><span>Abierto a otros</span><b>${c.open?"sí":"no"}</b></div>`+
     (c.fw?`<div class="row"><span>Firmware módem</span><b>${c.fw}</b></div>`:"");
   }else $("mi").textContent="Sin módem activo: la placa funciona solo como panel.";
