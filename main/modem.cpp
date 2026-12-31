@@ -79,7 +79,8 @@ static esp_err_t set(httpd_req_t* r) {
 		"Pines no válidos. En ESP32 usa 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33 (TX y RX distintos)" :
 #else
 		"Pines no válidos: del 1 al 18 o el 21, y distintos" :
-#endif md < 0 || md > 5 ? "Modo no valido" : cJSON_IsTrue(on) && call.empty() ? "Falta tu indicativo" : nullptr;
+#endif
+		md < 0 || md > 5 ? "Modo no valido" : cJSON_IsTrue(on) && call.empty() ? "Falta tu indicativo" : nullptr;
 	if (!no && u && *u) { unsigned a[5]; char x; if (strlen(u) >= sizeof c.udp || sscanf(u, "%u.%u.%u.%u:%u%c", a, a + 1, a + 2, a + 3, a + 4, &x) != 5 || a[0] > 255 || a[1] > 255 || a[2] > 255 || a[3] > 255 || !a[4] || a[4] > 65535) no = "Datos no validos"; }
 	if (!no) { if (cJSON_IsBool(on)) c.on = cJSON_IsTrue(on); if (cJSON_IsBool(op)) c.open = cJSON_IsTrue(op); if (u) { memset(c.udp, 0, sizeof c.udp); strlcpy(c.udp, u, sizeof c.udp); } c.rx = rx; c.tx = tx; c.orx = orx; c.otx = otx; c.cc = cc; c.level = lv; c.tp = tp; c.rp = rp; c.mode = (uint8_t)md; }
 	cJSON_Delete(j); if (no) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, no);
