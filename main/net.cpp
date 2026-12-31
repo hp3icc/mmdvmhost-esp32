@@ -232,7 +232,13 @@ static esp_err_t lost(httpd_req_t* r, httpd_err_code_t) {
 #if CONFIG_MMDVM_LITE
 	printf("### 404 uri=%s\n", r->uri);
 #endif
-	if (s_own) return httpd_resp_send_404(r), ESP_FAIL; httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/asistente"); return httpd_resp_send(r, "Asistente", HTTPD_RESP_USE_STRLEN); }
+	if (s_own) return httpd_resp_send_404(r), ESP_FAIL;
+#if CONFIG_MMDVM_LITE
+	return wizard(r);      // lite: sirve el asistente directamente, sin redirigir a 192.168.4.1 (que el navegador sube a https)
+#else
+	httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/asistente"); return httpd_resp_send(r, "Asistente", HTTPD_RESP_USE_STRLEN);
+#endif
+}
 // Pone dueno a la placa: a partir de aqui todo pide la clave.
 static esp_err_t setup(httpd_req_t* r) {
 	if (s_own) return httpd_resp_send_err(r, HTTPD_403_FORBIDDEN, "La placa ya esta configurada"); if (!netAuth(r)) return ESP_OK; char b[256]; int n = 0; if (r->content_len >= sizeof b) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Demasiado largo");
