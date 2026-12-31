@@ -118,6 +118,9 @@ void netStart() {
 	esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, nullptr); esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, onEvent, nullptr);
 	wifi_config_t w = apConfig();
 	ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA)); ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &w)); ESP_ERROR_CHECK(esp_wifi_start());
+#if CONFIG_MMDVM_LITE
+	esp_wifi_set_ps(WIFI_PS_NONE);      // sin PSRAM/APSTA: el power-save dormia la radio y estancaba el TX del AP (EAGAIN). La radio se mantiene despierta.
+#endif
 	// Placa nueva: su WiFi en el canal de la que mas fuerte llega, que suele ser la de casa. Si no, al conectarse cambiaria de canal y echaria al movil.
 	if (!s_own) { wifi_scan_config_t sc = {}; uint16_t k = 1; wifi_ap_record_t a; if (esp_wifi_scan_start(&sc, true) == ESP_OK && esp_wifi_scan_get_ap_records(&k, &a) == ESP_OK && k && a.primary >= 1 && a.primary <= 13) { s_chan = a.primary; w = apConfig(); esp_wifi_set_config(WIFI_IF_AP, &w); } esp_wifi_clear_ap_list(); printf("### canal %u\n", s_chan); }
 	if (s_own) printf("### WiFi %s clave %s http://192.168.4.1/config\n", w.ap.ssid, s_key); else { printf("### WiFi %s abierta: asistente en http://192.168.4.1/\n", w.ap.ssid); xTaskCreatePinnedToCore(dnsTask, "dns", 3072, nullptr, 3, nullptr, 0); }
