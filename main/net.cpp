@@ -2,7 +2,10 @@
 #include "net.h"
 #include "listen.h"
 #include "esp_app_desc.h"
+#include "soc/soc_caps.h"
+#if SOC_USB_SERIAL_JTAG_SUPPORTED
 #include "hal/usb_serial_jtag_ll.h"
+#endif
 #include "cJSON.h"
 #include "esp_event.h"
 #include "esp_attr.h"
@@ -197,7 +200,12 @@ static void cableTask(void*) {
 	Cable usb = { (char*)heap_caps_malloc(CABLE_N, MALLOC_CAP_SPIRAM), 0, false }, ser = { (char*)heap_caps_malloc(CABLE_N, MALLOC_CAP_SPIRAM), 0, false };
 	const bool uart = uart_driver_install(UART_NUM_0, 2048, 0, 0, nullptr, 0) == ESP_OK;
 	for (;;) { uint8_t t[64];
-		int k = usb_serial_jtag_ll_read_rxfifo(t, sizeof t); if (k > 0) cableFeed(usb, t, k);
+		int k = 0;
+#if SOC_USB_SERIAL_JTAG_SUPPORTED
+		k = usb_serial_jtag_ll_read_rxfifo(t, sizeof t); if (k > 0) cableFeed(usb, t, k);
+#else
+		(void)usb;
+#endif
 		int u = uart ? uart_read_bytes(UART_NUM_0, t, sizeof t, 0) : 0; if (u > 0) cableFeed(ser, t, u);
 		if (k <= 0 && u <= 0) vTaskDelay(pdMS_TO_TICKS(20)); }
 }

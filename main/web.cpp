@@ -14,7 +14,10 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
+#include "soc/soc_caps.h"
+#if SOC_TEMP_SENSOR_SUPPORTED
 #include "driver/temperature_sensor.h"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -23,13 +26,19 @@
 #include <string>
 extern const uint8_t html_a[] asm("_binary_index_html_gz_start"), html_b[] asm("_binary_index_html_gz_end");
 static void js(std::string& o, const char* s) { o += '"'; for (; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (c < 32) o += ' '; else o += c; } o += '"'; }
+#if SOC_TEMP_SENSOR_SUPPORTED
 static temperature_sensor_handle_t s_ts;
+#endif
 // El mismo JSON que daba el colector del panel.
 static std::string state() {
 	Station s = stationGet(); { std::string oc; uint32_t oi; listenOwner(oc, oi); if (!oc.empty()) { strlcpy(s.call, oc.c_str(), sizeof s.call);  s.id = oi; } }  auto b = [](bool x) { return x ? "true" : "false"; }; float t = 0; char n[64]; time_t now = time(nullptr); unsigned up = esp_timer_get_time() / 1000000;
 	std::string o = "{\"firmware\":"; js(o, s.fw); o += ",\"station\":{\"call\":"; js(o, s.call); o += ",\"id\":\"" + std::to_string(s.id) + "\",\"location\":"; js(o, s.loc);
 	o += ",\"rx\":" + std::to_string(s.rx) + ",\"tx\":" + std::to_string(s.tx) + ",\"modes\":{\"D-Star\":" + b(s.dstar) + ",\"DMR\":" + b(s.dmr) + ",\"YSF\":" + b(s.ysf) + ",\"P25\":" + b(s.p25) + ",\"NXDN\":" + b(s.nxdn) + ",\"M17\":" + b(s.m17) + ",\"POCSAG\":" + b(dapnetOn() || buscaRev() >= 0) + "},\"duplex\":" + b(s.duplex) + ",\"sfr\":" + b(s.sfr) + ",\"control\":false,\"temp\":";
+#if SOC_TEMP_SENSOR_SUPPORTED
 	if (s_ts && temperature_sensor_get_celsius(s_ts, &t) == ESP_OK) { snprintf(n, sizeof n, "%.0f", t); o += n; } else o += "null";
+#else
+	(void)t; (void)n; o += "null";
+#endif
 	{ std::string c; unsigned k = listenLink(c); o += "},\"link\":{\"state\":" + std::to_string(k) + ",\"name\":"; js(o, c.c_str()); }
 	o += "},\"links\":"; js(o, listenLinks().c_str()); o += ",\"mode\":\"Idle\",\"source\":\"esp32\",\"names\":{\"dmr\":1,\"nxdn\":1},\"heard\":["; bool f = true;
 	activitySnapshot([&](const Activity& a) {
@@ -85,7 +94,9 @@ static void routes(httpd_handle_t h) {
 	listenStart(h); namesRegister(h); dapnetRegister(h); buscaRegister(h); tlsRegister(h); netRegister(h); modemRegister(h);
 }
 void webStart() {
+#if SOC_TEMP_SENSOR_SUPPORTED
 	temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(10, 80); if (temperature_sensor_install(&tc, &s_ts) == ESP_OK) temperature_sensor_enable(s_ts);
+#endif
 	httpd_handle_t h; httpd_config_t c = HTTPD_DEFAULT_CONFIG(); c.stack_size = 6144; c.lru_purge_enable = true; c.max_open_sockets = 7; c.max_uri_handlers = 48; c.core_id = 0; c.send_wait_timeout = 3;
 	s_vm = xSemaphoreCreateMutex(); if (httpd_start(&h, &c) != ESP_OK) return;
 	listenInit(); namesInit(); dapnetInit(); buscaInit(); routes(h);
