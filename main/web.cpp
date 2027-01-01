@@ -35,7 +35,11 @@ static temperature_sensor_handle_t s_ts;
 // El mismo JSON que daba el colector del panel.
 static std::string state() {
 	Station s = stationGet(); { std::string oc; uint32_t oi; listenOwner(oc, oi); if (!oc.empty()) { strlcpy(s.call, oc.c_str(), sizeof s.call);  s.id = oi; } }  auto b = [](bool x) { return x ? "true" : "false"; }; float t = 0; char n[64]; time_t now = time(nullptr); unsigned up = esp_timer_get_time() / 1000000;
-	std::string o = "{\"firmware\":"; js(o, s.fw); o += ",\"station\":{\"call\":"; js(o, s.call); o += ",\"id\":\"" + std::to_string(s.id) + "\",\"location\":"; js(o, s.loc);
+	std::string o;
+#if CONFIG_MMDVM_LITE
+	o.reserve(6144);      // reserva una vez: evita el doblado del string, que fragmenta el heap y acaba en bad_alloc
+#endif
+	o += "{\"firmware\":"; js(o, s.fw); o += ",\"station\":{\"call\":"; js(o, s.call); o += ",\"id\":\"" + std::to_string(s.id) + "\",\"location\":"; js(o, s.loc);
 	o += ",\"rx\":" + std::to_string(s.rx) + ",\"tx\":" + std::to_string(s.tx) + ",\"modes\":{\"D-Star\":" + b(s.dstar) + ",\"DMR\":" + b(s.dmr) + ",\"YSF\":" + b(s.ysf) + ",\"P25\":" + b(s.p25) + ",\"NXDN\":" + b(s.nxdn) + ",\"M17\":" + b(s.m17) + ",\"POCSAG\":" + b(dapnetOn() || buscaRev() >= 0) + "},\"duplex\":" + b(s.duplex) + ",\"sfr\":" + b(s.sfr) + ",\"control\":false,\"temp\":";
 #if SOC_TEMP_SENSOR_SUPPORTED
 	if (s_ts && temperature_sensor_get_celsius(s_ts, &t) == ESP_OK) { snprintf(n, sizeof n, "%.0f", t); o += n; } else o += "null";
@@ -44,7 +48,13 @@ static std::string state() {
 #endif
 	{ std::string c; unsigned k = listenLink(c); o += "},\"link\":{\"state\":" + std::to_string(k) + ",\"name\":"; js(o, c.c_str()); }
 	o += "},\"links\":"; js(o, listenLinks().c_str()); o += ",\"mode\":\"Idle\",\"source\":\"esp32\",\"names\":{\"dmr\":1,\"nxdn\":1},\"heard\":["; bool f = true;
+#if CONFIG_MMDVM_LITE
+	int hn = 0;      // ESP32 clasico: acota la lista para que el JSON no crezca sin limite (si no, agota el heap y reinicia)
+#endif
 	activitySnapshot([&](const Activity& a) {
+#if CONFIG_MMDVM_LITE
+		if (hn++ >= 25) return;
+#endif
 		if (!f) o += ','; f = false; o += "{\"time\":" + std::to_string((long long)now - up + a.startS) + ",\"mode\":"; js(o, a.mode); if (a.slot) o += ",\"slot\":\"" + std::to_string(a.slot) + "\"";
 		o += a.origin[0] == 'R' ? ",\"src\":\"RF\"" : ",\"src\":\"RED\""; std::string call, name; bool known = !a.ta[0] && nameGet(a.src, !strcmp(a.mode, "NXDN"), call, name);      // con Talker Alias no se pregunta
 		o += ",\"from\":"; js(o, known ? call.c_str() : a.src); if (known) { o += ",\"id\":"; js(o, a.src); } o += ",\"to\":"; js(o, a.dst); if (known || a.ta[0]) { o += ",\"name\":"; js(o, known ? name.c_str() : a.ta); }
