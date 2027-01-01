@@ -43,6 +43,7 @@ extern "C" void app_main() {
 	esp_register_shutdown_handler(onRestart);
 	printf("### antes de mmdvmhost: interna libre=%u bloque=%u\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 #if CONFIG_MMDVM_LITE
+	oledInit();      // OLED I2C opcional: autodetecta 0x3C/0x3D y muestra la actividad; si no hay, sigue igual
 	// Lite: MMDVMHost (y sus modos) solo arranca si el usuario configuro y habilito el modem.
 	// Placa nueva = modem apagado = no arrancan los 6 modos -> la red (lwIP) y el AP quedan libres para configurar.
 	if (modemOn()) xTaskCreatePinnedToCore(hostTask, "mmdvmhost", 14336, nullptr, 10, &s_host, 1);
