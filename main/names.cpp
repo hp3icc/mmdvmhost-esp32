@@ -71,6 +71,13 @@ bool nameGet(const char* id, bool nxdn, std::string& call, std::string& name) {
 	if (!s_run) { s_run = true; if (xTaskCreatePinnedToCore(task, "nombres", 8192, nullptr, 2, nullptr, 0) != pdPASS) { s_run = false; s_qn = 0; s_hold = secs() + 30; } } return false;
 }
 void namesInit() {
+#if CONFIG_MMDVM_LITE
+	// ESP32 clasico: sin traduccion de ID->indicativo por radioid.net. Ese lookup abre TLS
+	// (pico de ~30-40 KB de RAM en el core 0) por cada ID nuevo y, con DMR activo, fragmenta
+	// el heap hasta que el JSON del panel no puede crecer (bad_alloc -> reinicio). El nombre lo
+	// aporta el Talker Alias que llega por el aire. Al dejar s_r en null, nameGet() ya devuelve false.
+	s_on = false; return;
+#endif
 	s_r = (Rec*)heap_caps_calloc(MAX, sizeof(Rec), MMDVM_CAP); if (!s_r) return; nvs_handle_t h; uint8_t v = 1; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { nvs_get_u8(h, "names", &v); nvs_close(h); } s_on = v != 0;
 	if (FILE* f = fopen(FILE_, "rb")) { s_n = fread(s_r, sizeof(Rec), MAX, f); fclose(f); for (unsigned i = 0; i < s_n; i++) s_r[i].call[11] = s_r[i].name[23] = 0; }
 }
