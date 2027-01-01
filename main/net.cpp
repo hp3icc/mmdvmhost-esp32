@@ -40,7 +40,8 @@ static esp_err_t sendGz(httpd_req_t* r, const char* a, const char* b) {
 	return httpd_resp_send_chunk(r, nullptr, 0);
 }
 #endif
-static char s_key[64], s_call[12], s_ssid[33], s_pass[65];
+static char s_key[64], s_call[12], s_ssid[33], s_pass[65]; static uint32_t s_dmrid = 0;      // DMR ID del dueno, puesto una vez en el alta
+uint32_t netDmrId() { return s_dmrid; }
 static SemaphoreHandle_t s_m;                         // protege s_ssid y s_pass
 static std::atomic<bool> s_up{false}, s_scan{false}, s_ap{true};
 static std::atomic<int> s_reason{0}, s_clients{0};
@@ -55,7 +56,12 @@ std::string netCall() { return s_call; }
 static uint8_t s_chan = 6; static char s_seen[33]; static uint8_t s_seenCh = 0;      // red elegida y su canal, segun la ultima busqueda
 static wifi_config_t apConfig() {
 	uint8_t m[6]; esp_read_mac(m, ESP_MAC_WIFI_SOFTAP); wifi_config_t w = {}; w.ap.ssid_len = snprintf((char*)w.ap.ssid, sizeof w.ap.ssid, "MMDVM-%02X%02X", m[4], m[5]); w.ap.max_connection = 3; w.ap.channel = s_chan;
-	if (s_own) { strlcpy((char*)w.ap.password, s_key, sizeof w.ap.password); w.ap.authmode = WIFI_AUTH_WPA2_PSK; } else w.ap.authmode = WIFI_AUTH_OPEN; return w;
+#if CONFIG_MMDVM_LITE
+	w.ap.authmode = WIFI_AUTH_OPEN;      // lite: el AP (provision) siempre abierto; la clave solo protege los ajustes
+#else
+	if (s_own) { strlcpy((char*)w.ap.password, s_key, sizeof w.ap.password); w.ap.authmode = WIFI_AUTH_WPA2_PSK; } else w.ap.authmode = WIFI_AUTH_OPEN;
+#endif
+	return w;
 }
 static void wipe() { nvs_handle_t n; if (nvs_open(netNs(), NVS_READWRITE, &n) == ESP_OK) { nvs_erase_all(n); nvs_commit(n); nvs_close(n); } if (!s_test) { remove("/data/tls.pem"); remove("/data/tls-propio.pem"); } }
 // Placa nueva: cualquier nombre lleva a la placa, y asi el movil abre solo el asistente.
@@ -104,14 +110,19 @@ static void onEvent(void*, esp_event_base_t b, int32_t id, void* d) {
 static void setAp(bool on) { if (on == s_ap) return; s_ap = on; esp_wifi_set_mode(on ? WIFI_MODE_APSTA : WIFI_MODE_STA); if (on) { wifi_config_t w = apConfig(); esp_wifi_set_config(WIFI_IF_AP, &w); } printf("### WiFi propia %s\n", on ? "encendida" : "apagada"); }
 static void cableTask(void*);
 static void netTask(void*) {
-	gpio_config_t g = {}; g.pin_bit_mask = 1; g.mode = GPIO_MODE_INPUT; g.pull_up_en = GPIO_PULLUP_ENABLE; gpio_config(&g); int held = 0;
+	gpio_config_t g = {}; g.pin_bit_mask = 1; g.mode = GPIO_MODE_INPUT; g.pull_up_en = GPIO_PULLUP_ENABLE; gpio_config(&g); int held = 0; bool latched = false;
 	for (;;) {
 		vTaskDelay(pdMS_TO_TICKS(1000)); uint32_t t = secs();
 		held = gpio_get_level(GPIO_NUM_0) ? 0 : held + 1; if (held == 10) { printf("### BOOT 10 s: se borran los ajustes\n"); wipe(); esp_restart(); }
 		// Con alguien en la WiFi propia se reintenta menos: cada busqueda le corta un momento.
 		if (!s_up && !s_scan && haveNet() && t - s_try >= (s_clients > 0 ? 30u : 10u)) connectSta();
+#if CONFIG_MMDVM_LITE
+		// El AP es solo provision: en cuanto enlaza con la WiFi guardada se apaga y no vuelve hasta el proximo arranque.
+		(void)latched; if (s_up && !latched) { latched = true; setAp(false); }
+#else
 		if (s_up && s_clients == 0 && t - s_since > 120) setAp(false);
 		if (!s_up && t - s_since > 60) setAp(true);
+#endif
 	}
 }
 void netStart() {
@@ -123,6 +134,7 @@ void netStart() {
 	l = sizeof s_ssid; if (nvs_get_str(n, "ssid", s_ssid, &l) != ESP_OK) s_ssid[0] = 0;
 	l = sizeof s_pass; if (nvs_get_str(n, "pass", s_pass, &l) != ESP_OK) s_pass[0] = 0;
 	l = sizeof s_call; if (nvs_get_str(n, "call", s_call, &l) != ESP_OK) s_call[0] = 0;
+	if (nvs_get_u32(n, "dmrid", &s_dmrid) != ESP_OK) s_dmrid = 0;
 	uint8_t own = 0; nvs_get_u8(n, "own", &own); s_own = own || s_ssid[0];      // las placas de antes del asistente ya tienen WiFi
 	nvs_close(n);
 	esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, nullptr); esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, onEvent, nullptr);
@@ -150,10 +162,11 @@ bool netAuth(httpd_req_t* r) {
 	return true;
 }
 static esp_err_t sendJson(httpd_req_t* r, cJSON* j) { char* s = cJSON_PrintUnformatted(j); cJSON_Delete(j); httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); esp_err_t e = httpd_resp_sendstr(r, s ? s : "{}"); cJSON_free(s); return e; }
-static esp_err_t page(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK;
+static esp_err_t page(httpd_req_t* r) {
 #if CONFIG_MMDVM_LITE
-	return sendGz(r, cfgl_a, cfgl_b);      // Ajustes lite: sin HTTPS ni redes rapidas
+	return sendGz(r, cfgl_a, cfgl_b);      // pagina abierta; su JS pide la clave y la usa solo en las APIs (sin HTTPS ni redes rapidas)
 #else
+	if (!netAuth(r)) return ESP_OK;
 	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, cfg_a, cfg_b - cfg_a);
 #endif
 }
@@ -248,8 +261,7 @@ static esp_err_t wizard(httpd_req_t* r) {
 	printf("### GET /asistente own=%d modo=%d\n", (int)s_own, (int)modo);
 	// Placa ya configurada: el asistente solo se reutiliza para "Cambiar modo" (con clave).
 	if (s_own && !modo) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); }
-	if (modo && !netAuth(r)) return ESP_OK;
-	return sendGz(r, wizl_a, wizl_b);
+	return sendGz(r, wizl_a, wizl_b);      // pagina abierta; el JS pide la clave para el modo
 #else
 	if (s_own) { httpd_resp_set_status(r, "302 Found"); httpd_resp_set_hdr(r, "Location", "/config"); return httpd_resp_send(r, nullptr, 0); } httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
 	return httpd_resp_send(r, wiz_a, wiz_b - wiz_a);
@@ -274,7 +286,9 @@ static esp_err_t lost(httpd_req_t* r, httpd_err_code_t) {
 static esp_err_t setup(httpd_req_t* r) {
 	if (s_own) return httpd_resp_send_err(r, HTTPD_403_FORBIDDEN, "La placa ya esta configurada"); if (!netAuth(r)) return ESP_OK; char b[256]; int n = 0; if (r->content_len >= sizeof b) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Demasiado largo");
 	while (n < (int)r->content_len) { int k = httpd_req_recv(r, b + n, r->content_len - n); if (k <= 0) return ESP_FAIL; n += k; } b[n] = 0; cJSON* j = cJSON_Parse(b); memset(b, 0, sizeof b);
-	const char* no = ownSave(cJSON_GetStringValue(cJSON_GetObjectItem(j, "key")), cJSON_GetStringValue(cJSON_GetObjectItem(j, "call"))); if (!no) langSave(cJSON_GetStringValue(cJSON_GetObjectItem(j, "lang"))); cJSON_Delete(j); return no ? httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, no) : httpd_resp_sendstr(r, "ok");
+	const char* no = ownSave(cJSON_GetStringValue(cJSON_GetObjectItem(j, "key")), cJSON_GetStringValue(cJSON_GetObjectItem(j, "call")));
+	if (!no) { langSave(cJSON_GetStringValue(cJSON_GetObjectItem(j, "lang"))); uint32_t did = (uint32_t)cJSON_GetNumberValue(cJSON_GetObjectItem(j, "id")); nvs_handle_t hh; if (nvs_open(netNs(), NVS_READWRITE, &hh) == ESP_OK) { nvs_set_u32(hh, "dmrid", did); nvs_commit(hh); nvs_close(hh); } s_dmrid = did; }
+	cJSON_Delete(j); return no ? httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, no) : httpd_resp_sendstr(r, "ok");
 }
 static esp_err_t keySet(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK; char b[70]; int n = 0; if (r->content_len < 8 || r->content_len > 63) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "La clave debe tener entre 8 y 63 caracteres"); while (n < (int)r->content_len) { int k = httpd_req_recv(r, b + n, r->content_len - n); if (k <= 0) return ESP_FAIL; n += k; } b[n] = 0;

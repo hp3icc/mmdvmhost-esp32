@@ -34,7 +34,7 @@
 <div id="detail" hidden>
 <label for="dh">Host del servidor</label><input id="dh" autocapitalize="off" autocomplete="off">
 <label for="dpt">Puerto</label><input id="dpt" inputmode="numeric" value="62031">
-<label id="dpl" for="dpw">Contraseña (selfcare)</label><input id="dpw" type="password" maxlength="63" autocomplete="off">
+<div id="pwB"><label id="dpl" for="dpw">Contraseña (selfcare)</label><input id="dpw" type="password" maxlength="63" autocomplete="off"></div>
 <div id="optB"><label for="dopt">Options (opcional)</label><input id="dopt" autocapitalize="off" autocomplete="off"><small>Ej. BrandMeister: <code>StartRef=4000;</code> · reflector DMR: <code>TS2=214;</code></small></div>
 <div id="sufB"><label for="dsf">Nº de este equipo (01–99)</label><input id="dsf" pattern="0[1-9]|[1-9][0-9]" inputmode="numeric" maxlength="2"><small>Se añade a tu DMR ID. Distinto en cada hotspot.</small></div>
 <div id="modB" hidden><label for="dmod">Módulo (letra)</label><input id="dmod" maxlength="1" value="A" autocapitalize="characters"></div>
@@ -69,7 +69,7 @@ $("p1").onsubmit=e=>{e.preventDefault();$("call").value=$("call").value.toUpperC
 $("p2").onsubmit=e=>{e.preventDefault();if($("k1").value!==$("k2").value)return err("Las dos claves no son iguales");go("p3");};
 $("sc").onclick=async()=>{$("sc").disabled=true;$("sc").textContent="Buscando…";try{const r=await(await fetch("/api/scan",{headers:H()})).json();$("l").replaceChildren(...r.map(x=>{const b=document.createElement("button");b.className="s";b.type="button";b.textContent=x.ssid+(x.rssi<-75?" (señal débil)":"");b.onclick=()=>{$("s").value=x.ssid;$("l").replaceChildren();$("p").focus()};return b}));if(!r.length)$("l").textContent="No aparece ninguna"}catch(e){$("l").textContent="Se cortó la búsqueda"}$("sc").disabled=false;$("sc").textContent="Buscar redes"};
 $("p3").onsubmit=async e=>{e.preventDefault();$("go").disabled=true;err("");try{
-  if(!done){const k=$("k1").value;await post("/api/setup",{key:k,call:$("call").value,id:+$("id").value||0,lang:(window.LANG||"es")});key=k;done=true;}
+  if(!done){const k=$("k1").value;await post("/api/setup",{key:k,call:$("call").value,id:+$("id").value||0,lang:(window.LANG||"es")});key=k;done=true;sessionStorage.setItem("mmpw",k);}
   await post("/api/wifi",{ssid:$("s").value,pass:$("p").value});
 }catch(x){if(!/fetch|network|load/i.test(x.message)){err(x.message);$("go").disabled=false;return}}
 go("p4");wait(0);};
@@ -82,7 +82,9 @@ if(n>30){$("ft").textContent="Sin respuesta de la placa";return}setTimeout(()=>w
 let cfgM=null;                 // config actual del módem
 async function startModo(){
   $("h1").textContent="Configurar modo";
-  try{cfgM=await(await fetch("/api/modem",{headers:H()})).json()}catch(e){cfgM=null;}
+  key=sessionStorage.getItem("mmpw")||key;
+  cfgM=null;
+  for(let t=0;t<3;t++){try{const r=await fetch("/api/modem",{headers:H()});if(r.status===401){key=prompt("Clave del panel (usuario admin):")||"";sessionStorage.setItem("mmpw",key);continue;}cfgM=await r.json();break;}catch(e){break;}}
   $("mo").checked=cfgM?!!cfgM.on:false;$("md").hidden=!$("mo").checked;paintModes(cfgM?(+cfgM.mode||0):0);
   cur="";go("m1",false);$("bk").hidden=true;
 }
@@ -99,7 +101,7 @@ $("m2").onsubmit=e=>{e.preventDefault();
   startNet();};
 const band=f=>f>=144&&f<=148||f>=430&&f<=440;
 const oCall=()=>((cfgM&&cfgM.call)||$("call").value||"").toUpperCase();
-const oId=()=>(cfgM&&+cfgM.id)||+$("id").value||0;
+const oId=()=>(cfgM&&+cfgM.dmrid)||(cfgM&&+cfgM.id)||+$("id").value||0;
 let rf={},nets=[],slotMode="both",slotStep=0;
 
 // --- red / reflector ---
@@ -128,7 +130,7 @@ function pickNet(k){
 }
 function prepDetail(){
   const dmr=modo===0;$("detail").hidden=false;
-  $("optB").hidden=!dmr;$("sufB").hidden=!dmr;$("dpl").textContent=dmr?"Contraseña (selfcare)":"Contraseña (si la pide)";
+  $("optB").hidden=!dmr;$("sufB").hidden=!dmr;$("pwB").hidden=!dmr;      // solo DMR lleva contraseña; YSF y demás reflectores no
   $("modB").hidden=!(modo===4||modo===5);                 // D-Star / M17
   $("tgB").hidden=!(modo===2||modo===3);                  // P25 / NXDN
   $("nxB").hidden=modo!==3;                                // NXDN ID

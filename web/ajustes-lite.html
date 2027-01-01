@@ -1,6 +1,10 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ajustes · MMDVM</title><script src="/lang.js"></script>
-<style>:root{color-scheme:dark}body{font:16px system-ui,sans-serif;margin:0;background:#111635;color:#eef}main{max-width:30rem;margin:auto;padding:1rem}h1{font-size:1.3rem}section{background:#1c2350;border-radius:12px;padding:1rem;margin:1rem 0}h2{font-size:1rem;margin:0 0 .8rem}label{display:block;margin:.8rem 0 .3rem}input,button,select{font:inherit;box-sizing:border-box;width:100%;padding:.75rem;border-radius:8px;border:1px solid #56609c;background:#1b2150;color:inherit}button{background:#a3b18f;color:#111635;border:0;font-weight:700;margin-top:.8rem}button.s{background:#39427c;color:#eef;font-weight:400}small{color:#b9c0e6;display:block;margin-top:.3rem}[hidden]{display:none!important}a{color:#c5d3b0}.row{display:flex;justify-content:space-between;gap:.6rem;align-items:baseline;margin:.3rem 0}.row b{font-weight:700}[role=alert],[role=status]{min-height:1.3em;margin-top:.5rem;color:#b9c0e6}.err{color:#ffb4a8!important}.ok{color:#9fe0a4!important}</style>
-<main><h1>Ajustes</h1>
+<style>:root{color-scheme:dark}body{font:16px system-ui,sans-serif;margin:0;background:#111635;color:#eef}main{max-width:30rem;margin:auto;padding:1rem}h1{font-size:1.3rem}section{background:#1c2350;border-radius:12px;padding:1rem;margin:1rem 0}h2{font-size:1rem;margin:0 0 .8rem}label{display:block;margin:.8rem 0 .3rem}input,button,select{font:inherit;box-sizing:border-box;width:100%;padding:.75rem;border-radius:8px;border:1px solid #56609c;background:#1b2150;color:inherit}button{background:#a3b18f;color:#111635;border:0;font-weight:700;margin-top:.8rem}button.s{background:#39427c;color:#eef;font-weight:400}button.d{background:#7c3939;color:#fee}small{color:#b9c0e6;display:block;margin-top:.3rem}[hidden]{display:none!important}a{color:#c5d3b0}.row{display:flex;justify-content:space-between;gap:.6rem;align-items:baseline;margin:.3rem 0}.row b{font-weight:700}[role=alert],[role=status]{min-height:1.3em;margin-top:.5rem;color:#b9c0e6}.err{color:#ffb4a8!important}.ok{color:#9fe0a4!important}.top{display:flex;justify-content:space-between;align-items:center}</style>
+<main>
+<section id="login"><h2>Ajustes protegidos</h2><p style="color:#b9c0e6;margin:.2rem 0">Escribe la clave del panel (usuario admin) para entrar.</p><form id="lf"><label for="pw">Clave</label><input id="pw" type="password" autocomplete="current-password" required><button>Entrar</button></form><div id="le" role="alert"></div><p><a href="/">← Volver al panel</a></p></section>
+
+<div id="app" hidden>
+<div class="top"><h1>Ajustes</h1><button id="out" class="s" type="button" style="width:auto;margin:0">Cerrar sesión</button></div>
 <p><a href="/">← Volver al panel</a></p>
 
 <section><h2>Modo de radio</h2><div id="mi" role="status">Consultando…</div><button id="cm" type="button">Cambiar modo</button></section>
@@ -8,31 +12,41 @@
 <section><h2>WiFi</h2><div id="ws" role="status">Consultando…</div><button id="b" type="button" class="s">Buscar redes</button><div id="l"></div>
 <form id="wf"><label for="s">Red (solo 2,4 GHz)</label><input id="s" maxlength="32" required autocomplete="off" autocapitalize="off"><label for="p">Clave</label><input id="p" type="password" maxlength="63" autocomplete="off"><button>Guardar y conectar</button></form><div id="we" role="alert"></div></section>
 
-<section><h2>Clave del panel</h2><p style="margin:.2rem 0;color:#b9c0e6">Usuario: admin. También es la clave de la WiFi propia de la placa.</p><form id="kf"><label for="k1">Clave nueva</label><input id="k1" type="password" required minlength="8" maxlength="63" pattern="[!-~]+" title="Letras, números y signos, sin espacios ni acentos" autocomplete="new-password"><label for="k2">Repítela</label><input id="k2" type="password" required autocomplete="new-password"><button>Cambiar clave</button></form><div id="ke" role="alert"></div></section>
+<section><h2>Clave del panel</h2><p style="margin:.2rem 0;color:#b9c0e6">Usuario: admin. Protege solo estos ajustes; el AP y el panel quedan abiertos.</p><form id="kf"><label for="k1">Clave nueva</label><input id="k1" type="password" required minlength="8" maxlength="63" pattern="[!-~]+" autocomplete="new-password"><label for="k2">Repítela</label><input id="k2" type="password" required autocomplete="new-password"><button>Cambiar clave</button></form><div id="ke" role="alert"></div></section>
 
 <section><h2>Sistema</h2><div id="sy" role="status">Consultando…</div>
 <details><summary style="padding:.6rem 0">Actualizar con un fichero .bin</summary><form id="uf"><label for="uu">Fichero</label><input id="uu" type="file" accept=".bin" required><button>Actualizar</button></form><div id="ue" role="alert"></div></details>
-<details><summary style="padding:.6rem 0">Copia de la configuración</summary><p>El fichero lleva las claves de WiFi y de las redes sin cifrar: guárdalo en sitio seguro.</p><button id="bd" type="button" class="s">Descargar la configuración</button><form id="bf"><label for="bi">Fichero</label><input id="bi" type="file" accept=".json" required><button>Cargar y reiniciar</button></form><div id="be" role="status"></div></details></section>
+<details><summary style="padding:.6rem 0">Copia de la configuración</summary><p>Lleva las claves de WiFi y redes sin cifrar: guárdalo en sitio seguro.</p><button id="bd" type="button" class="s">Descargar</button><form id="bf"><label for="bi">Fichero</label><input id="bi" type="file" accept=".json" required><button>Cargar y reiniciar</button></form><div id="be" role="status"></div></details></section>
 
-<section><h2>Créditos</h2><p><b>Esteban, HP3ICC</b>: panel de Actividad (<a href="https://github.com/hp3icc/mmdvmhost-dashboard" target="_blank" rel="noopener noreferrer">MMDVMHost Dashboard</a>) y el MMDVMHost multimodo del que parte este proyecto.</p><p><b>Jonathan Naylor, G4KLX</b>, y colaboradores: <a href="https://github.com/g4klx/MMDVMHost" target="_blank" rel="noopener noreferrer">MMDVMHost</a>.</p><p>Variante <b>lite</b> para ESP32 clásico (sin PSRAM).</p></section>
+<section><h2>Créditos</h2><p><b>Esteban, HP3ICC</b>: panel de Actividad (<a href="https://github.com/hp3icc/mmdvmhost-dashboard" target="_blank" rel="noopener noreferrer">MMDVMHost Dashboard</a>).</p><p><b>Adam, C31AG</b>: MMDVMHost multimode version ESP32, del que parte este proyecto.</p><p><b>Jonathan Naylor, G4KLX</b>, y colaboradores: <a href="https://github.com/g4klx/MMDVMHost" target="_blank" rel="noopener noreferrer">MMDVMHost</a>.</p><p>Variante <b>lite</b> para ESP32 clásico (sin PSRAM).</p></section>
+</div>
 </main>
 <script>
 const $=i=>document.getElementById(i);
-const H=()=>({"X-MMDVM":"1"});
+let pw=sessionStorage.getItem("mmpw")||"";
+const H=(post)=>{const h={};if(post)h["X-MMDVM"]="1";if(pw)h.Authorization="Basic "+btoa("admin:"+pw);return h};
 const MODES=["DMR","YSF","P25","NXDN","D-Star","M17"];
 const mhz=hz=>(hz/1e6).toFixed(4)+" MHz";
 
-// ---- Modo ----
-async function loadModo(){try{const c=await(await fetch("/api/modem")).json();
+// ---- login ----
+async function enter(){const r=await fetch("/api/modem",{headers:H()});if(r.status===401)return false;if(!r.ok)throw 0;return r;}
+$("lf").onsubmit=async e=>{e.preventDefault();$("le").textContent="Comprobando…";$("le").className="";pw=$("pw").value;try{const r=await enter();if(!r){$("le").textContent="Clave incorrecta";$("le").className="err";pw="";return;}sessionStorage.setItem("mmpw",pw);$("login").hidden=true;$("app").hidden=false;start(r);}catch(x){$("le").textContent="No respondió; prueba otra vez";$("le").className="err";}};
+$("out").onclick=()=>{sessionStorage.removeItem("mmpw");location.href="/";};
+// si ya hay clave guardada, entrar directo
+if(pw)enter().then(r=>{if(r){$("login").hidden=true;$("app").hidden=false;start(r);}else{pw="";sessionStorage.removeItem("mmpw");}}).catch(()=>{});
+
+function start(modemResp){loadModo(modemResp);loadWifi();loadSys();}
+
+// ---- modo ----
+async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",{headers:H()})).json();
   if(c.on){$("mi").innerHTML=`<div class="row"><span>Modo activo</span><b>${MODES[c.mode]||"?"}</b></div>`+
-    `<div class="row"><span>Frecuencia</span><b>${mhz(c.rx)}</b></div>`+
+    `<div class="row"><span>Frecuencia RX</span><b>${mhz(c.rx)}</b></div>`+
     `<div class="row"><span>Frecuencia TX</span><b>${mhz(c.tx)}${c.rx===c.tx?" (simplex)":" (dúplex)"}</b></div>`+
     (c.mode===0?`<div class="row"><span>Código de color</span><b>${c.cc}</b></div>`:"")+
     (c.mode===0&&c.rx===c.tx?`<div class="row"><span>SFR</span><b>${c.sfr?"sí":"no"}</b></div>`:"")+
     `<div class="row"><span>Corrección RX/TX</span><b>${c.orx||0} / ${c.otx||0} Hz</b></div>`+
     `<div class="row"><span>Nivel RF</span><b>${c.level}%</b></div>`+
     `<div class="row"><span>Pines módem (TX/RX)</span><b>GPIO ${c.tp} / ${c.rp}</b></div>`+
-    `<div class="row"><span>Abierto a otros</span><b>${c.open?"sí":"no"}</b></div>`+
     (c.fw?`<div class="row"><span>Firmware módem</span><b>${c.fw}</b></div>`:"");
   }else $("mi").textContent="Sin módem activo: la placa funciona solo como panel.";
 }catch(e){$("mi").textContent="No se pudo leer el estado del modo.";}}
@@ -40,24 +54,18 @@ $("cm").onclick=()=>location.href="/asistente?modo=1";
 
 // ---- WiFi ----
 async function loadWifi(){try{const w=await(await fetch("/api/wifi",{headers:H()})).json();
-  $("ws").textContent=w.up?`Conectada a ${w.ssid} · ${w.ip}`:(w.ssid?`Guardada: ${w.ssid} (sin conexión)`:"Sin WiFi configurada");
-  if(w.ssid)$("s").value=w.ssid;}catch(e){$("ws").textContent="No se pudo leer la WiFi.";}}
-$("b").onclick=async()=>{$("b").disabled=true;$("b").textContent="Buscando…";try{const r=await(await fetch("/api/scan",{headers:H()})).json();$("l").replaceChildren(...r.map(x=>{const b=document.createElement("button");b.className="s";b.type="button";b.style.marginTop=".4rem";b.textContent=x.ssid+(x.rssi<-75?" (señal débil)":"");b.onclick=()=>{$("s").value=x.ssid;$("l").replaceChildren();$("p").focus()};return b}));if(!r.length)$("l").textContent="No aparece ninguna"}catch(e){$("l").textContent="Se cortó la búsqueda"}$("b").disabled=false;$("b").textContent="Buscar redes"};
-$("wf").onsubmit=async e=>{e.preventDefault();$("we").className="";$("we").textContent="Guardando…";try{const r=await fetch("/api/wifi",{method:"POST",headers:H(),body:JSON.stringify({ssid:$("s").value,pass:$("p").value})});$("we").textContent=r.ok?"Guardada. La placa se reconecta.":await r.text();$("we").className=r.ok?"ok":"err";}catch(x){$("we").textContent="No respondió; prueba otra vez";$("we").className="err";}};
+  $("ws").textContent=w.up?`Conectada a ${w.ssid} · ${w.ip}`:(w.ssid?`Guardada: ${w.ssid} (sin conexión)`:"Sin WiFi configurada");if(w.ssid)$("s").value=w.ssid;}catch(e){$("ws").textContent="No se pudo leer la WiFi.";}}
+$("b").onclick=async()=>{$("b").disabled=true;$("b").textContent="Buscando…";try{const r=await(await fetch("/api/scan",{headers:H()})).json();$("l").replaceChildren(...r.map(x=>{const b=document.createElement("button");b.className="s";b.type="button";b.style.marginTop=".4rem";b.textContent=x.ssid+(x.rssi<-75?" (débil)":"");b.onclick=()=>{$("s").value=x.ssid;$("l").replaceChildren();$("p").focus()};return b}));if(!r.length)$("l").textContent="No aparece ninguna"}catch(e){$("l").textContent="Se cortó la búsqueda"}$("b").disabled=false;$("b").textContent="Buscar redes"};
+$("wf").onsubmit=async e=>{e.preventDefault();$("we").className="";$("we").textContent="Guardando…";try{const r=await fetch("/api/wifi",{method:"POST",headers:H(1),body:JSON.stringify({ssid:$("s").value,pass:$("p").value})});$("we").textContent=r.ok?"Guardada. La placa se reconecta.":await r.text();$("we").className=r.ok?"ok":"err";}catch(x){$("we").textContent="No respondió";$("we").className="err";}};
 
-// ---- Clave ----
-$("kf").onsubmit=async e=>{e.preventDefault();$("ke").className="";if($("k1").value!==$("k2").value){$("ke").textContent="Las dos claves no son iguales";$("ke").className="err";return}const r=await fetch("/api/key",{method:"POST",headers:H(),body:$("k1").value});$("ke").textContent=r.ok?"Cambiada. El navegador te la pedirá ahora.":await r.text();$("ke").className=r.ok?"ok":"err";if(r.ok)$("kf").reset()};
+// ---- clave ----
+$("kf").onsubmit=async e=>{e.preventDefault();$("ke").className="";if($("k1").value!==$("k2").value){$("ke").textContent="No coinciden";$("ke").className="err";return}const r=await fetch("/api/key",{method:"POST",headers:H(1),body:$("k1").value});if(r.ok){pw=$("k1").value;sessionStorage.setItem("mmpw",pw);$("ke").textContent="Clave cambiada.";$("ke").className="ok";$("kf").reset();}else{$("ke").textContent=await r.text();$("ke").className="err";}};
 
-// ---- Sistema ----
-async function loadSys(){try{const s=await(await fetch("/api/sys")).json();const up=s.up,d=Math.floor(up/86400),h=Math.floor(up%86400/3600),m=Math.floor(up%3600/60);
-  $("sy").innerHTML=`<div class="row"><span>Versión</span><b>${s.app}${s.hw||""}</b></div>`+
-    `<div class="row"><span>Encendida</span><b>${d?d+"d ":""}${h}h ${m}m</b></div>`+
-    `<div class="row"><span>RAM libre</span><b>${Math.round(s.heap/1024)} KB</b></div>`+
-    `<div class="row"><span>Partición</span><b>${s.part}</b></div>`;
-}catch(e){$("sy").textContent="No se pudo leer el sistema.";}}
-$("uf").onsubmit=async e=>{e.preventDefault();$("ue").className="";$("ue").textContent="Subiendo…";try{const f=$("uu").files[0];const r=await fetch("/api/update",{method:"POST",headers:H(),body:f});$("ue").textContent=await r.text();$("ue").className=r.ok?"ok":"err";}catch(x){$("ue").textContent="Se cortó la subida";$("ue").className="err";}};
-$("bd").onclick=()=>location.href="/api/backup";
-$("bf").onsubmit=async e=>{e.preventDefault();$("be").textContent="Cargando…";try{const t=await $("bi").files[0].text();const r=await fetch("/api/backup",{method:"POST",headers:H(),body:t});$("be").textContent=r.ok?"Cargada, reiniciando…":await r.text();}catch(x){$("be").textContent="Fichero no válido";}};
-
-loadModo();loadWifi();loadSys();
+// ---- sistema ----
+async function loadSys(){try{const s=await(await fetch("/api/sys",{headers:H()})).json();const up=s.up,d=Math.floor(up/86400),h=Math.floor(up%86400/3600),m=Math.floor(up%3600/60);
+  $("sy").innerHTML=`<div class="row"><span>Versión</span><b>${s.app||s.mmdvm||""}</b></div>`+`<div class="row"><span>Encendida</span><b>${d?d+"d ":""}${h}h ${m}m</b></div>`+`<div class="row"><span>RAM libre</span><b>${Math.round((s.heap||0)/1024)} KB</b></div>`;
+}catch(e){$("sy").textContent="";}}
+$("uf").onsubmit=async e=>{e.preventDefault();$("ue").className="";$("ue").textContent="Subiendo…";try{const r=await fetch("/api/update",{method:"POST",headers:H(1),body:$("uu").files[0]});$("ue").textContent=await r.text();$("ue").className=r.ok?"ok":"err";}catch(x){$("ue").textContent="Se cortó la subida";$("ue").className="err";}};
+$("bd").onclick=()=>fetch("/api/backup",{headers:H()}).then(r=>r.blob()).then(b=>{const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="mmdvm-backup.json";a.click();URL.revokeObjectURL(u);});
+$("bf").onsubmit=async e=>{e.preventDefault();$("be").textContent="Cargando…";try{const t=await $("bi").files[0].text();const r=await fetch("/api/backup",{method:"POST",headers:H(1),body:t});$("be").textContent=r.ok?"Cargada, reiniciando…":await r.text();}catch(x){$("be").textContent="Fichero no válido";}};
 </script></html>

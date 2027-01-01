@@ -5,6 +5,7 @@ void netStart();
 const char* netNs();                       // espacio de ajustes en NVS (otro en el modo de prueba)
 bool netOwned();                           // false = recien estrenada: solo asistente
 std::string netCall();
+uint32_t netDmrId();                        // DMR ID del dueno (0 si no se puso)
 const char* netAdminKey();                 // clave de la placa: WiFi propia y ajustes
 bool netAuth(httpd_req_t* r);              // false = ya ha respondido 401/403
 bool netUp(); bool netConfigured();
