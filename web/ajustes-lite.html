@@ -83,12 +83,17 @@ async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",
   }else{$("mi").textContent="Sin módem activo: la placa funciona solo como panel.";$("med").hidden=true;}
 }catch(e){$("mi").textContent="No se pudo leer el estado del modo.";}}
 // precargar la red/reflector activa para editarla
-async function loadNet(){try{const d=await(await fetch("/api/nets",{headers:H()})).json();const act=(d.nets||[]).find(n=>n.i===d.cur);
-  if(!act){$("enetB").hidden=true;curNet=-1;return;}
-  curNet=act.i;curKind=act.kind;$("enetB").hidden=false;$("eh").value=act.host||"";$("epo").value=act.port||"";
-  const dmr=act.kind===3;$("epwB").hidden=!dmr;$("eoptB").hidden=!dmr;if(dmr)$("eopt").value=act.opt||"";
-  $("emodB").hidden=!(act.kind===7||act.kind===1);if(!$("emodB").hidden)$("emod").value=act.module||"A";
-  $("etgB").hidden=!(act.kind===5||act.kind===6);if(!$("etgB").hidden)$("etg").value=act.tg||"";
+async function loadNet(){try{const d=await(await fetch("/api/nets",{headers:H()})).json();
+  // la activa por 'cur'; si no casa (red temporal/auto), la primera configurada del modo actual
+  const KIND={0:3,1:2,2:5,3:6,4:7,5:1};
+  let act=(d.nets||[]).find(n=>n.i===d.cur) || (d.nets||[]).find(n=>n.kind===KIND[curMode]) || (d.nets||[]).find(n=>n.kind);
+  $("enetB").hidden=false;
+  curKind=act?act.kind:KIND[curMode];
+  curNet=act?act.i:(typeof d.cur==="number"&&d.cur>=0?d.cur:0);
+  $("eh").value=act?(act.host||""):"";$("epo").value=act?(act.port||62031):62031;
+  const dmr=curKind===3;$("epwB").hidden=!dmr;$("eoptB").hidden=!dmr;$("eopt").value=act?(act.opt||""):"";
+  $("emodB").hidden=!(curKind===7||curKind===1);if(!$("emodB").hidden)$("emod").value=act?(act.module||"A"):"A";
+  $("etgB").hidden=!(curKind===5||curKind===6);if(!$("etgB").hidden)$("etg").value=act&&act.tg?act.tg:"";
 }catch(e){$("enetB").hidden=true;curNet=-1;}}
 $("edup").onchange=()=>{$("etxB").hidden=!$("edup").checked;$("esfrB").hidden=!(curMode===0&&!$("edup").checked);};
 $("mf").onsubmit=async e=>{e.preventDefault();const b=$("mf").querySelector("button");b.disabled=true;$("mfe").className="";$("mfe").textContent="Guardando…";
