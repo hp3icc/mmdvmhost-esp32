@@ -148,6 +148,9 @@ static void routes(httpd_handle_t h) {
 	const httpd_uri_t u[] = { {"/panel", HTTP_GET, root, nullptr}, {"/api.php", HTTP_GET, stat, nullptr}, {"/live/stream", HTTP_GET, stream, nullptr}, {"/api/sys", HTTP_GET, sys, nullptr}, {"/api/log", HTTP_GET, logs, nullptr}, {"/api/update", HTTP_POST, update, nullptr} };
 	for (auto& x : u) httpd_register_uri_handler(h, &x);
 	listenStart(h); namesRegister(h); dapnetRegister(h); buscaRegister(h); tlsRegister(h); netRegister(h); modemRegister(h);
+#if CONFIG_MMDVM_LITE
+	oledRegister(h);      // /api/oled: brillo y giro (si hay pantalla)
+#endif
 }
 void webStart() {
 #if SOC_TEMP_SENSOR_SUPPORTED

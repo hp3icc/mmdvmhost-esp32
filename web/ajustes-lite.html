@@ -37,6 +37,10 @@
 
 <section><h2>Clave del panel</h2><p style="margin:.2rem 0;color:#b9c0e6">Usuario: admin. Protege solo estos ajustes; el AP y el panel quedan abiertos.</p><form id="kf"><label for="k1">Clave nueva</label><input id="k1" type="password" required minlength="8" maxlength="63" pattern="[!-~]+" autocomplete="new-password"><label for="k2">Repítela</label><input id="k2" type="password" required autocomplete="new-password"><button>Cambiar clave</button></form><div id="ke" role="alert"></div></section>
 
+<section id="oledSec" hidden><h2>Pantalla OLED</h2><p style="margin:.2rem 0;color:#b9c0e6">Se atenúa sola en espera.</p>
+<label for="obri">Brillo</label><input id="obri" type="range" min="1" max="255" step="1">
+<label class="ck"><input type="checkbox" id="oflip">Girar 180°</label><div id="oe" role="status"></div></section>
+
 <section><h2>Sistema</h2><div id="sy" role="status">Consultando…</div>
 <details><summary style="padding:.6rem 0">Actualizar con un fichero .bin</summary><form id="uf"><label for="uu">Fichero</label><input id="uu" type="file" accept=".bin" required><button>Actualizar</button></form><div id="ue" role="alert"></div></details>
 <details><summary style="padding:.6rem 0">Copia de la configuración</summary><p>Lleva las claves de WiFi y redes sin cifrar: guárdalo en sitio seguro.</p><button id="bd" type="button" class="s">Descargar</button><form id="bf"><label for="bi">Fichero</label><input id="bi" type="file" accept=".json" required><button>Cargar y reiniciar</button></form><div id="be" role="status"></div></details>
@@ -60,7 +64,14 @@ $("out").onclick=()=>{sessionStorage.removeItem("mmpw");location.href="/";};
 // si ya hay clave guardada, entrar directo
 if(pw)enter().then(r=>{if(r){$("login").hidden=true;$("app").hidden=false;start(r);}else{pw="";sessionStorage.removeItem("mmpw");}}).catch(()=>{});
 
-function start(modemResp){loadModo(modemResp);loadWifi();loadSys();}
+function start(modemResp){loadModo(modemResp);loadWifi();loadSys();loadOled();}
+
+// ---- OLED (brillo/giro); solo si hay pantalla ----
+async function loadOled(){try{const o=await(await fetch("/api/oled",{headers:H()})).json();
+  if(!o||!o.present)return;$("oledSec").hidden=false;$("obri").value=o.bri||255;$("oflip").checked=!!o.flip;
+  const send=async()=>{$("oe").textContent="";try{await post("/api/oled",{bri:+$("obri").value,flip:$("oflip").checked});}catch(e){$("oe").textContent="No se pudo aplicar";$("oe").className="err";}};
+  $("obri").onchange=send;$("oflip").onchange=send;
+}catch(e){}}
 
 // ---- modo ----
 let curMode=0,curNet=-1,curKind=0;

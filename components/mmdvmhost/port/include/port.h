@@ -6,6 +6,8 @@ struct Activity { char mode[8]; char src[40]; char dst[24]; char ta[40]; char or
 void activitySnapshot(std::function<void(const Activity&)> cb);   // de más nueva a más vieja
 const char* nameLookup(const char* id);                          // nombre recordado del TA; usar dentro de activitySnapshot
 void oledInit();                                                  // OLED I2C opcional (lite): autodetecta 0x3C y muestra actividad
+void oledRegister(void* httpd_handle);                           // endpoint /api/oled (brillo, giro); httpd_handle_t es void*
+void oledMsg(const char* m);                                     // mensaje puntual (p. ej. "Reiniciando...")
 void logSnapshot(std::string& out);                              // últimas líneas del log
 struct Station { char call[12]; unsigned id, rx, tx; bool duplex, sfr, dstar, dmr, ysf, p25, nxdn, m17; char loc[24]; char fw[160]; };
 Station stationGet();
