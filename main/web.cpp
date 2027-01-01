@@ -58,8 +58,17 @@ static void liveTask(void*) {
 	unsigned ver = 0; int64_t ka = 0;
 	for (;;) {
 		vTaskDelay(pdMS_TO_TICKS(100)); unsigned v = activityVersion() + namesVersion() + listenLinkVer() * 1000003u; int64_t t = esp_timer_get_time(); bool beat = t - ka > 15000000, any = false;
-		xSemaphoreTake(s_vm, portMAX_DELAY); for (int i = 0; i < VIEWERS; i++) any |= s_view[i] && (s_new[i] || v != ver || beat); std::string msg; if (any) msg = "event: state\ndata: " + state() + "\n\n";
+		xSemaphoreTake(s_vm, portMAX_DELAY); for (int i = 0; i < VIEWERS; i++) any |= s_view[i] && (s_new[i] || v != ver || beat);
+#if CONFIG_MMDVM_LITE
+		// El JSON se envia en trozos (sin la copia "prefijo+estado+sufijo"), y si la memoria no da, se salta el envio en vez de abortar.
+		std::string body; if (any) { try { body = state(); } catch (...) { any = false; } }
+		if (any) for (int i = 0; i < VIEWERS; i++) { if (!s_view[i] || !(s_new[i] || v != ver || beat)) continue; s_new[i] = false;
+			bool ok = httpd_resp_send_chunk(s_view[i], "event: state\ndata: ", HTTPD_RESP_USE_STRLEN) == ESP_OK && httpd_resp_send_chunk(s_view[i], body.data(), body.size()) == ESP_OK && httpd_resp_send_chunk(s_view[i], "\n\n", HTTPD_RESP_USE_STRLEN) == ESP_OK;
+			if (!ok) { httpd_sess_trigger_close(s_view[i]->handle, httpd_req_to_sockfd(s_view[i])); httpd_req_async_handler_complete(s_view[i]); s_view[i] = nullptr; } }
+#else
+		std::string msg; if (any) msg = "event: state\ndata: " + state() + "\n\n";
 		for (int i = 0; i < VIEWERS; i++) { if (!s_view[i] || !(s_new[i] || v != ver || beat)) continue; s_new[i] = false; if (httpd_resp_send_chunk(s_view[i], msg.data(), msg.size()) != ESP_OK) { httpd_sess_trigger_close(s_view[i]->handle, httpd_req_to_sockfd(s_view[i])); httpd_req_async_handler_complete(s_view[i]); s_view[i] = nullptr; } }
+#endif
 		xSemaphoreGive(s_vm); ver = v; if (beat) ka = t;
 	}
 }
@@ -82,7 +91,13 @@ static esp_err_t root(httpd_req_t* r) {
 	httpd_resp_set_type(r, "text/html; charset=utf-8"); httpd_resp_set_hdr(r, "Content-Encoding", "gzip"); return httpd_resp_send(r, (const char*)html_a, html_b - html_a);
 #endif
 }
-static esp_err_t stat(httpd_req_t* r) { std::string s = state(); httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, s.data(), s.size()); }
+static esp_err_t stat(httpd_req_t* r) {
+#if CONFIG_MMDVM_LITE
+	std::string s; try { s = state(); } catch (...) { httpd_resp_set_status(r, "503 Service Unavailable"); return httpd_resp_sendstr(r, "sin memoria, reintenta"); }
+#else
+	std::string s = state();
+#endif
+	httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, s.data(), s.size()); }
 extern int g_cpu[2];
 static esp_err_t sys(httpd_req_t* r) { char b[300];
 #ifdef CONFIG_SPIRAM_MODE_OCT
