@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ajustes · MMDVM</title><script src="/lang.js"></script>
-<style>:root{color-scheme:dark}body{font:16px system-ui,sans-serif;margin:0;background:#111635;color:#eef}main{max-width:30rem;margin:auto;padding:1rem}h1{font-size:1.3rem}section{background:#1c2350;border-radius:12px;padding:1rem;margin:1rem 0}h2{font-size:1rem;margin:0 0 .8rem}label{display:block;margin:.8rem 0 .3rem}input,button,select{font:inherit;box-sizing:border-box;width:100%;padding:.75rem;border-radius:8px;border:1px solid #56609c;background:#1b2150;color:inherit}button{background:#a3b18f;color:#111635;border:0;font-weight:700;margin-top:.8rem}button.s{background:#39427c;color:#eef;font-weight:400}button.d{background:#7c3939;color:#fee}small{color:#b9c0e6;display:block;margin-top:.3rem}[hidden]{display:none!important}a{color:#c5d3b0}.row{display:flex;justify-content:space-between;gap:.6rem;align-items:baseline;margin:.3rem 0}.row b{font-weight:700}[role=alert],[role=status]{min-height:1.3em;margin-top:.5rem;color:#b9c0e6}.err{color:#ffb4a8!important}.ok{color:#9fe0a4!important}.top{display:flex;justify-content:space-between;align-items:center}</style>
+<style>:root{color-scheme:dark}body{font:16px system-ui,sans-serif;margin:0;background:#111635;color:#eef}main{max-width:30rem;margin:auto;padding:1rem}h1{font-size:1.3rem}section{background:#1c2350;border-radius:12px;padding:1rem;margin:1rem 0}h2{font-size:1rem;margin:0 0 .8rem}label{display:block;margin:.8rem 0 .3rem}input,button,select{font:inherit;box-sizing:border-box;width:100%;padding:.75rem;border-radius:8px;border:1px solid #56609c;background:#1b2150;color:inherit}button{background:#a3b18f;color:#111635;border:0;font-weight:700;margin-top:.8rem}button.s{background:#39427c;color:#eef;font-weight:400}button.d{background:#7c3939;color:#fee}small{color:#b9c0e6;display:block;margin-top:.3rem}[hidden]{display:none!important}a{color:#c5d3b0}.row{display:flex;justify-content:space-between;gap:.6rem;align-items:baseline;margin:.3rem 0}.row b{font-weight:700}[role=alert],[role=status]{min-height:1.3em;margin-top:.5rem;color:#b9c0e6}.err{color:#ffb4a8!important}.ok{color:#9fe0a4!important}.top{display:flex;justify-content:space-between;align-items:center}.ck{display:flex;align-items:center;margin:.8rem 0 .3rem;font-weight:600}.ck input{width:1.4rem;height:1.4rem;padding:0;margin:0 .6rem 0 0;flex:none}</style>
 <main>
 <section id="login"><h2>Ajustes protegidos</h2><p style="color:#b9c0e6;margin:.2rem 0">Escribe la clave del panel (usuario admin) para entrar.</p><form id="lf"><label for="pw">Clave</label><input id="pw" type="password" autocomplete="current-password" required><button>Entrar</button></form><div id="le" role="alert"></div><p><a href="/">← Volver al panel</a></p></section>
 
@@ -7,7 +7,30 @@
 <div class="top"><h1>Ajustes</h1><button id="out" class="s" type="button" style="width:auto;margin:0">Cerrar sesión</button></div>
 <p><a href="/">← Volver al panel</a></p>
 
-<section><h2>Modo de radio</h2><div id="mi" role="status">Consultando…</div><button id="cm" type="button">Cambiar modo</button></section>
+<section><h2>Modo de radio</h2><div id="mi" role="status">Consultando…</div>
+<details id="med" hidden><summary style="padding:.6rem 0">Editar el modo actual</summary>
+<form id="mf">
+<label for="erx">Frecuencia RX (MHz)</label><input id="erx" inputmode="decimal" required>
+<label class="ck"><input type="checkbox" id="edup">Dúplex (RX y TX distintas)</label>
+<div id="etxB" hidden><label for="etx">Frecuencia TX (MHz)</label><input id="etx" inputmode="decimal"></div>
+<div id="eccB" hidden><label for="ecc">Código de color (DMR)</label><input id="ecc" type="number" min="0" max="15"></div>
+<div id="esfrB" hidden><label class="ck"><input type="checkbox" id="esfr">SFR: repetidor de una sola frecuencia</label></div>
+<label for="ept">Pin TX de la placa → RX del módem (GPIO)</label><input id="ept" inputmode="numeric">
+<label for="epr">Pin RX de la placa → TX del módem (GPIO)</label><input id="epr" inputmode="numeric"><small>Libres: 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33.</small>
+<label class="ck"><input type="checkbox" id="eopen">Dejar que otros indicativos usen mi hotspot</label>
+<label for="elvl">Nivel RF (%)</label><input id="elvl" inputmode="numeric">
+<label for="eorx">Corrección RX (Hz)</label><input id="eorx" inputmode="numeric">
+<label for="eotx">Corrección TX (Hz)</label><input id="eotx" inputmode="numeric">
+<div id="enetB" hidden><h2 style="margin-top:1.1rem">Red / reflector</h2>
+<label for="eh">Host del servidor</label><input id="eh" autocapitalize="off" autocomplete="off">
+<label for="epo">Puerto</label><input id="epo" inputmode="numeric">
+<div id="epwB"><label for="epw">Contraseña (vacío = dejar igual)</label><input id="epw" type="password" maxlength="63" autocomplete="off"></div>
+<div id="eoptB"><label for="eopt">Options</label><input id="eopt" autocapitalize="off" autocomplete="off"></div>
+<div id="emodB" hidden><label for="emod">Módulo (letra)</label><input id="emod" maxlength="1" autocapitalize="characters"></div>
+<div id="etgB" hidden><label for="etg">TG / sala</label><input id="etg" inputmode="numeric"></div>
+</div>
+<button>Guardar cambios</button></form><div id="mfe" role="alert"></div></details>
+<button id="cm" type="button">Cambiar modo</button></section>
 
 <section><h2>WiFi</h2><div id="ws" role="status">Consultando…</div><button id="b" type="button" class="s">Buscar redes</button><div id="l"></div>
 <form id="wf"><label for="s">Red (solo 2,4 GHz)</label><input id="s" maxlength="32" required autocomplete="off" autocapitalize="off"><label for="p">Clave</label><input id="p" type="password" maxlength="63" autocomplete="off"><button>Guardar y conectar</button></form><div id="we" role="alert"></div></section>
@@ -26,6 +49,7 @@
 const $=i=>document.getElementById(i);
 let pw=sessionStorage.getItem("mmpw")||"";
 const H=(post)=>{const h={};if(post)h["X-MMDVM"]="1";if(pw)h.Authorization="Basic "+btoa("admin:"+pw);return h};
+const post=(u,o)=>fetch(u,{method:"POST",headers:H(1),body:JSON.stringify(o)}).then(async r=>{if(!r.ok)throw Error(await r.text());});
 const MODES=["DMR","YSF","P25","NXDN","D-Star","M17"];
 const mhz=hz=>(hz/1e6).toFixed(4)+" MHz";
 
@@ -39,6 +63,7 @@ if(pw)enter().then(r=>{if(r){$("login").hidden=true;$("app").hidden=false;start(
 function start(modemResp){loadModo(modemResp);loadWifi();loadSys();}
 
 // ---- modo ----
+let curMode=0,curNet=-1,curKind=0;
 async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",{headers:H()})).json();
   if(c.on){$("mi").innerHTML=`<div class="row"><span>Modo activo</span><b>${MODES[c.mode]||"?"}</b></div>`+
     `<div class="row"><span>Frecuencia RX</span><b>${mhz(c.rx)}</b></div>`+
@@ -49,8 +74,42 @@ async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",
     `<div class="row"><span>Nivel RF</span><b>${c.level}%</b></div>`+
     `<div class="row"><span>Pines módem (TX/RX)</span><b>GPIO ${c.tp} / ${c.rp}</b></div>`+
     (c.fw?`<div class="row"><span>Firmware módem</span><b>${c.fw}</b></div>`:"");
-  }else $("mi").textContent="Sin módem activo: la placa funciona solo como panel.";
+    // precargar el editor del modo actual
+    curMode=c.mode||0;const dup=c.rx!==c.tx;
+    $("erx").value=(c.rx/1e6).toFixed(4);$("edup").checked=dup;$("etxB").hidden=!dup;if(dup)$("etx").value=(c.tx/1e6).toFixed(4);
+    $("eccB").hidden=curMode!==0;$("ecc").value=c.cc??1;$("esfrB").hidden=!(curMode===0&&!dup);$("esfr").checked=!!c.sfr;
+    $("ept").value=c.tp??17;$("epr").value=c.rp??16;$("eopen").checked=!!c.open;$("elvl").value=c.level??50;$("eorx").value=c.orx||0;$("eotx").value=c.otx||0;
+    $("med").hidden=false;loadNet();
+  }else{$("mi").textContent="Sin módem activo: la placa funciona solo como panel.";$("med").hidden=true;}
 }catch(e){$("mi").textContent="No se pudo leer el estado del modo.";}}
+// precargar la red/reflector activa para editarla
+async function loadNet(){try{const d=await(await fetch("/api/nets",{headers:H()})).json();const act=(d.nets||[]).find(n=>n.i===d.cur);
+  if(!act){$("enetB").hidden=true;curNet=-1;return;}
+  curNet=act.i;curKind=act.kind;$("enetB").hidden=false;$("eh").value=act.host||"";$("epo").value=act.port||"";
+  const dmr=act.kind===3;$("epwB").hidden=!dmr;$("eoptB").hidden=!dmr;if(dmr)$("eopt").value=act.opt||"";
+  $("emodB").hidden=!(act.kind===7||act.kind===1);if(!$("emodB").hidden)$("emod").value=act.module||"A";
+  $("etgB").hidden=!(act.kind===5||act.kind===6);if(!$("etgB").hidden)$("etg").value=act.tg||"";
+}catch(e){$("enetB").hidden=true;curNet=-1;}}
+$("edup").onchange=()=>{$("etxB").hidden=!$("edup").checked;$("esfrB").hidden=!(curMode===0&&!$("edup").checked);};
+$("mf").onsubmit=async e=>{e.preventDefault();const b=$("mf").querySelector("button");b.disabled=true;$("mfe").className="";$("mfe").textContent="Guardando…";
+  try{
+    const rx=parseFloat($("erx").value),dup=$("edup").checked,tx=dup?parseFloat($("etx").value):rx;
+    const band=f=>f>=144&&f<=148||f>=430&&f<=440;if(!band(rx)||!band(tx))throw Error("Frecuencia fuera de 144–148 / 430–440 MHz");
+    // 1) red primero (no reinicia)
+    if(curNet>=0){const body={i:curNet,host:$("eh").value.trim(),port:+$("epo").value||62031};
+      if(!body.host)throw Error("Falta el host del servidor");
+      if($("epw").value)body.pass=$("epw").value;
+      if(curKind===3)body.opt=$("eopt").value.trim();
+      if(curKind===7||curKind===1)body.module=($("emod").value||"A").toUpperCase();
+      if(curKind===5||curKind===6)body.tg=+$("etg").value||0;
+      await post("/api/nets",body);}
+    // 2) modem al final: /api/modem reinicia la placa
+    await post("/api/modem",{on:true,mode:curMode,rx:Math.round(rx*1e6),tx:Math.round(tx*1e6),cc:+$("ecc").value||1,
+      level:+$("elvl").value||50,orx:+$("eorx").value||0,otx:+$("eotx").value||0,tp:+$("ept").value||17,rp:+$("epr").value||16,
+      open:$("eopen").checked,sfr:curMode===0&&!dup&&$("esfr").checked});
+    $("mfe").className="ok";$("mfe").textContent="Guardado, reiniciando…";setTimeout(()=>location.href="/",8000);
+  }catch(x){$("mfe").className="err";$("mfe").textContent=x.message||"No se pudo guardar";b.disabled=false;}
+};
 $("cm").onclick=()=>location.href="/asistente?modo=1";
 
 // ---- WiFi ----

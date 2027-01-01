@@ -74,7 +74,10 @@ $("p3").onsubmit=async e=>{e.preventDefault();$("go").disabled=true;err("");try{
 }catch(x){if(!/fetch|network|load/i.test(x.message)){err(x.message);$("go").disabled=false;return}}
 go("p4");wait(0);};
 async function wait(n){let w=null;try{w=await(await fetch("/api/wifi",{headers:H(),signal:AbortSignal.timeout(4000)})).json()}catch(e){}
-if(w&&w.up){$("ft").textContent="¡Listo!";const a=document.createElement("a");a.href=a.textContent="http://"+w.ip+"/";const cfg=document.createElement("button");cfg.textContent="Configurar un modo ahora";cfg.onclick=()=>{hist=[];startModo();};$("fx").replaceChildren("Vuelve a tu WiFi "+w.ssid+" y abre:",document.createElement("br"),a,document.createElement("br"),document.createElement("br"),"Usuario admin + la clave que pusiste.",document.createElement("br"),document.createElement("br"),cfg);return}
+if(w&&w.up){$("ft").textContent="¡Listo! IP obtenida";const a=document.createElement("a");a.href=a.textContent="http://"+w.ip+"/";
+  $("fx").replaceChildren("Tu hotspot ya está en tu WiFi "+w.ssid+".",document.createElement("br"),"Vuelve a esa red y abre el panel en:",document.createElement("br"),document.createElement("br"),a,document.createElement("br"),document.createElement("br"),"Usuario admin + la clave que pusiste. Reiniciando la placa…");
+  try{await post("/api/reboot",{});}catch(e){}
+  setTimeout(()=>location.href="http://"+w.ip+"/",6000);return}
 if(w&&w.reason&&n>5){go("p3",false);$("go").disabled=false;err(w.reason===201?"No encuentro esa WiFi. ¿Es de 2,4 GHz?":"No se pudo conectar: revisa la clave");return}
 if(n>30){$("ft").textContent="Sin respuesta de la placa";return}setTimeout(()=>wait(n+1),2000)}
 

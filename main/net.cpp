@@ -299,8 +299,10 @@ static esp_err_t keySet(httpd_req_t* r) {
 static esp_err_t testMode(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; httpd_resp_sendstr(r, "ok"); vTaskDelay(pdMS_TO_TICKS(500)); s_magic = 0x7E57A515; esp_restart(); return ESP_OK; }
 // Hard reset: borra toda la configuracion (WiFi, clave, redes, modo) y reinicia de fabrica.
 static esp_err_t wipeAll(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; httpd_resp_sendstr(r, "ok"); vTaskDelay(pdMS_TO_TICKS(500)); wipe(); esp_restart(); return ESP_OK; }
+// Reinicio simple: el asistente lo usa al confirmar IP para arrancar ya como estacion en la red del usuario.
+static esp_err_t reboot(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; httpd_resp_sendstr(r, "ok"); vTaskDelay(pdMS_TO_TICKS(600)); esp_restart(); return ESP_OK; }
 void netRegister(httpd_handle_t h) {
 	backupRegister(h);
-	const httpd_uri_t u[] = { {"/config", HTTP_GET, page, nullptr}, {"/api/wifi", HTTP_GET, wifiGet, nullptr}, {"/api/wifi", HTTP_POST, wifiSet, nullptr}, {"/api/scan", HTTP_GET, scan, nullptr}, {"/asistente", HTTP_GET, wizard, nullptr}, {"/api/setup", HTTP_POST, setup, nullptr}, {"/api/prueba", HTTP_POST, testMode, nullptr}, {"/api/key", HTTP_POST, keySet, nullptr}, {"/api/wipe", HTTP_POST, wipeAll, nullptr}, {"/lang.js", HTTP_GET, langGet, nullptr}, {"/i18n.js", HTTP_GET, i18n, nullptr}, {"/api/lang", HTTP_POST, langSet, nullptr} }; httpd_register_err_handler(h, HTTPD_404_NOT_FOUND, lost);
+	const httpd_uri_t u[] = { {"/config", HTTP_GET, page, nullptr}, {"/api/wifi", HTTP_GET, wifiGet, nullptr}, {"/api/wifi", HTTP_POST, wifiSet, nullptr}, {"/api/scan", HTTP_GET, scan, nullptr}, {"/asistente", HTTP_GET, wizard, nullptr}, {"/api/setup", HTTP_POST, setup, nullptr}, {"/api/prueba", HTTP_POST, testMode, nullptr}, {"/api/key", HTTP_POST, keySet, nullptr}, {"/api/wipe", HTTP_POST, wipeAll, nullptr}, {"/api/reboot", HTTP_POST, reboot, nullptr}, {"/lang.js", HTTP_GET, langGet, nullptr}, {"/i18n.js", HTTP_GET, i18n, nullptr}, {"/api/lang", HTTP_POST, langSet, nullptr} }; httpd_register_err_handler(h, HTTPD_404_NOT_FOUND, lost);
 	for (auto& x : u) httpd_register_uri_handler(h, &x);
 }
