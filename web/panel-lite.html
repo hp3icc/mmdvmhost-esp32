@@ -76,7 +76,7 @@ footer{text-align:center;color:var(--mute);padding:6px 0 14px}footer p{margin:4p
 <section style="--c:#c2571a"><h2 data-t="rfT">Actividad por RF (local)</h2><div class="scroll"><table id="rf"></table></div></section>
 <footer>
 <p><a href="https://github.com/hp3icc/mmdvmhost-dashboard" target="_blank" rel="noopener noreferrer">MMDVMHost Dashboard</a> · Version: 1.4.0 by HP3ICC · <span id="via"></span></p>
-<p><a title="Script Project by HP3ICC © 2018-2026" href="https://gitlab.com/hp3icc/doker/" target="_blank" rel="noopener noreferrer">Script project: MMDVMHost Docker</a> Rev: 18/12/2026</p>
+<p><a title="Script Project by HP3ICC © 2018-2026" href="https://github.com/pyopower/mmdvmhost-esp32" target="_blank" rel="noopener noreferrer">Script project: MMDVMHost </a>esp32 lite · Rev: <span id="rev">—</span> · by C31AG Adam, HP3ICC Esteban</p>
 </footer>
 </main>
 <dialog id="sfrBox" aria-labelledby="sfrT"><form method="dialog" id="sfrForm">
@@ -292,6 +292,7 @@ $('lang').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (last) render(last); if (!live) poll(); });
 translate();
 connectLive();
+fetch('api/sys').then(r => r.json()).then(s => { if (s && s.app) $('rev').textContent = s.app; }).catch(() => {});
 </script>
 <a id="ajBtn" href="/config">⚙ Ajustes</a><style>#ajBtn{position:fixed;right:14px;bottom:14px;z-index:5;background:#39427c;color:#eef;font-weight:700;text-decoration:none;padding:.7rem 1.1rem;border-radius:10px;box-shadow:0 6px 20px #0007;font-family:system-ui,sans-serif}#ajBtn:active{background:#2c3468}</style></body>
 </html>
