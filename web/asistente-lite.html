@@ -20,6 +20,7 @@
 <label class="c"><input type="checkbox" id="dup"><span style="font-weight:600">Dúplex (RX y TX en frecuencias distintas)</span></label>
 <div id="txB" hidden><label for="mtx">Frecuencia TX (MHz)</label><input id="mtx" inputmode="decimal" placeholder="434.000"></div>
 <div id="ccB" hidden><label for="mc">Código de color (DMR)</label><input id="mc" type="number" min="0" max="15" value="1"></div>
+<div id="ranB" hidden><label for="mran">RAN (NXDN)</label><input id="mran" type="number" min="0" max="63" value="1"></div>
 <div id="sfrB" hidden><label class="c"><input type="checkbox" id="sfrk"><span style="font-weight:600">SFR: repetidor de una sola frecuencia</span></label></div>
 <label for="pt">Pin TX de la placa → RX del módem (GPIO)</label><input id="pt" inputmode="numeric" value="17"><label for="pr">Pin RX de la placa → TX del módem (GPIO)</label><input id="pr" inputmode="numeric" value="16"><small>Libres en ESP32 clásico: 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33.</small>
 <label class="c"><input type="checkbox" id="op"><span style="font-weight:600">Dejar que otros indicativos usen mi hotspot</span></label>
@@ -96,7 +97,7 @@ $("dup").onchange=()=>{$("txB").hidden=!$("dup").checked;$("sfrB").hidden=!(modo
 $("m1").onsubmit=e=>{e.preventDefault();if(!$("mo").checked){saveModo(false);return;}
   // precargar m2 desde la config
   if(cfgM){$("mr").value=((cfgM.rx||433000000)/1e6).toFixed(4);const d=cfgM.rx!==cfgM.tx;$("dup").checked=d;$("txB").hidden=!d;if(d)$("mtx").value=((cfgM.tx||434000000)/1e6).toFixed(4);$("op").checked=!!cfgM.open;$("pt").value=cfgM.tp??17;$("pr").value=cfgM.rp??16;$("orx").value=cfgM.orx||0;$("otx").value=cfgM.otx||0;$("lvl").value=cfgM.level??50;$("sfrk").checked=!!cfgM.sfr;}
-  if(cfgM)$("mc").value=cfgM.cc??1;$("ccB").hidden=modo!==0;$("mt").textContent="Radio · "+MODES[modo][0];$("sfrB").hidden=!(modo===0&&simplex());go("m2");};
+  if(cfgM){$("mc").value=cfgM.cc??1;$("mran").value=cfgM.ran??1;}$("ccB").hidden=modo!==0;$("ranB").hidden=modo!==3;$("mt").textContent="Radio · "+MODES[modo][0];$("sfrB").hidden=!(modo===0&&simplex());go("m2");};
 $("m2").onsubmit=e=>{e.preventDefault();
   const rx=parseFloat($("mr").value),tx=$("dup").checked?parseFloat($("mtx").value):rx;
   if(!band(rx)||!band(tx))return err("Frecuencia fuera de 144–148 / 430–440 MHz");
@@ -170,7 +171,7 @@ async function saveNets(){
 async function saveModo(on){
   err("");
   if(!on){await post("/api/modem",{on:false});return finModo();}
-  await post("/api/modem",{on:true,mode:modo,rx:rf.rx,tx:rf.tx,cc:+$("mc").value||1,
+  await post("/api/modem",{on:true,mode:modo,rx:rf.rx,tx:rf.tx,cc:+$("mc").value||1,ran:Math.max(0,Math.min(63,+$("mran").value||1)),
     level:+$("lvl").value||50,orx:+$("orx").value||0,otx:+$("otx").value||0,
     tp:+$("pt").value||17,rp:+$("pr").value||16,open:$("op").checked,
     sfr:modo===0&&simplex()&&$("sfrk").checked,udp:""});

@@ -14,6 +14,7 @@
 <label class="ck"><input type="checkbox" id="edup">Dúplex (RX y TX distintas)</label>
 <div id="etxB" hidden><label for="etx">Frecuencia TX (MHz)</label><input id="etx" inputmode="decimal"></div>
 <div id="eccB" hidden><label for="ecc">Código de color (DMR)</label><input id="ecc" type="number" min="0" max="15"></div>
+<div id="eranB" hidden><label for="eran">RAN (NXDN)</label><input id="eran" type="number" min="0" max="63"></div>
 <div id="esfrB" hidden><label class="ck"><input type="checkbox" id="esfr">SFR: repetidor de una sola frecuencia</label></div>
 <label for="ept">Pin TX de la placa → RX del módem (GPIO)</label><input id="ept" inputmode="numeric">
 <label for="epr">Pin RX de la placa → TX del módem (GPIO)</label><input id="epr" inputmode="numeric"><small>Libres: 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33.</small>
@@ -93,6 +94,7 @@ async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",
     curMode=c.mode||0;curDmrid=c.dmrid||0;const dup=c.rx!==c.tx;
     $("erx").value=(c.rx/1e6).toFixed(4);$("edup").checked=dup;$("etxB").hidden=!dup;if(dup)$("etx").value=(c.tx/1e6).toFixed(4);
     $("eccB").hidden=curMode!==0;$("ecc").value=c.cc??1;$("esfrB").hidden=!(curMode===0&&!dup);$("esfr").checked=!!c.sfr;
+    $("eranB").hidden=curMode!==3;$("eran").value=c.ran??1;
     $("ept").value=c.tp??17;$("epr").value=c.rp??16;$("eopen").checked=!!c.open;$("elvl").value=c.level??50;$("eorx").value=c.orx||0;$("eotx").value=c.otx||0;
     $("med").hidden=false;loadNet();
   }else{$("mi").textContent="Sin módem activo: la placa funciona solo como panel.";$("med").hidden=true;}
@@ -127,9 +129,11 @@ $("mf").onsubmit=async e=>{e.preventDefault();const b=$("mf").querySelector("but
       if(curKind===5||curKind===6)body.tg=+$("etg").value||0;
       await post("/api/nets",body);}
     // 2) modem al final: /api/modem reinicia la placa
-    await post("/api/modem",{on:true,mode:curMode,rx:Math.round(rx*1e6),tx:Math.round(tx*1e6),cc:+$("ecc").value||1,
+    const mbody={on:true,mode:curMode,rx:Math.round(rx*1e6),tx:Math.round(tx*1e6),cc:+$("ecc").value||1,
       level:+$("elvl").value||50,orx:+$("eorx").value||0,otx:+$("eotx").value||0,tp:+$("ept").value||17,rp:+$("epr").value||16,
-      open:$("eopen").checked,sfr:curMode===0&&!dup&&$("esfr").checked});
+      open:$("eopen").checked,sfr:curMode===0&&!dup&&$("esfr").checked};
+    if(curMode===3)mbody.ran=Math.max(0,Math.min(63,+$("eran").value||0));      // RAN solo en NXDN
+    await post("/api/modem",mbody);
     $("mfe").className="ok";$("mfe").textContent="Guardado, reiniciando…";setTimeout(()=>location.href="/",8000);
   }catch(x){$("mfe").className="err";$("mfe").textContent=x.message||"No se pudo guardar";b.disabled=false;}
 };

@@ -286,7 +286,7 @@ struct Session {
 	}
 	// type: 1 cabecera, 8 final, 0 voz; k, que cuarto del mensaje lleva
 	void nxTx(uint8_t type, const uint8_t* v, uint32_t a, unsigned k) {
-		uint8_t b[43] = {'N', 'X', 'D', 'N', 'D'}, *d = b + 10, m[22] = {uint8_t(type ? type : 1), 0, 0x20, uint8_t(a >> 8), uint8_t(a), uint8_t(n.tg >> 8), uint8_t(n.tg)}; memcpy(b + 5, m + 3, 4); b[9] = 1 | (type == 1 ? 4 : type == 8 ? 8 : 0); CNXDNSACCH s; s.setRAN(1);
+		uint8_t b[43] = {'N', 'X', 'D', 'N', 'D'}, *d = b + 10, m[22] = {uint8_t(type ? type : 1), 0, 0x20, uint8_t(a >> 8), uint8_t(a), uint8_t(n.tg >> 8), uint8_t(n.tg)}; memcpy(b + 5, m + 3, 4); b[9] = 1 | (type == 1 ? 4 : type == 8 ? 8 : 0); CNXDNSACCH s; s.setRAN(modemRan());
 		if (type) { d[0] = 0x81; s.setStructure(NXDN_SR_SINGLE); s.setData(SACCH_IDLE); s.getRaw(d + 1); CNXDNFACCH1 f; f.setData(m); f.getRaw(d + 5); f.getRaw(d + 19); }
 		else { d[0] = 0xAC; k &= 3; uint8_t q[3] = {}; CNXDNLayer3 y; y.setData(m, 22); y.encode(q, 18, 18 * k); s.setStructure(3 - k); s.setData(q); s.getRaw(d + 1); memcpy(d + 5, v, 28); }
 		tx(b, 43);
