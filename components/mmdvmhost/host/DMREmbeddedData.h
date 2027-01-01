@@ -19,6 +19,7 @@
 #ifndef DMREmbeddedData_H
 #define DMREmbeddedData_H
 
+#include "sdkconfig.h"
 #include "DMRDefines.h"
 #include "DMRLC.h"
 
@@ -50,9 +51,17 @@ public:
 	void reset();
 
 private:
+#if CONFIG_MMDVM_LITE
+	bool         m_raw[128U];      // lite: en linea, sin heap (evita 2 reservas diminutas por objeto y la fragmentacion/bad_alloc)
+#else
 	bool*        m_raw;
+#endif
 	LC_STATE     m_state;
+#if CONFIG_MMDVM_LITE
+	bool         m_data[72U];
+#else
 	bool*        m_data;
+#endif
 	FLCO         m_FLCO;
 	bool         m_valid;
 

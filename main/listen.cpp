@@ -9,6 +9,7 @@
 #include "M17.h"
 #include "DMREmbeddedData.h"
 #include "DMRTA.h"
+#include <new>      // placement-new para reutilizar la Session sin heap (lite)
 #include "DMREMB.h"
 #include "DMRFullLC.h"
 #include "DMRSlotType.h"
@@ -540,12 +541,28 @@ static void auxTask(void* a) {
 		s = new Session; s->n = s_auxN[k]; s->pre = s_auxP[k]; s->sm = s_auxS[k]; s->aux = k; s->gen = 1; s->good = &good; s->fall = &fall; s->lk = &s_rl[i]; noOdtp(s->n, fall == 1); s->run(); delete s; s_rl[i] = 0; s_auxOn[k] = false; }
 }
 static void listenTask(void*) {
+#if CONFIG_MMDVM_LITE
+	// La Session es pesada (lleva varios CDMREmbeddedData). En lite se reserva UNA vez
+	// y se reutiliza con placement-new: cero heap en cada reconexion, sin fragmentar.
+	alignas(Session) static uint8_t sBuf[sizeof(Session)];
+#endif
 	for (;;) { vTaskDelay(pdMS_TO_TICKS(500)); if (!netUp()) { s_link = 0; continue; }
-		Session* s = new Session; xSemaphoreTake(s_m, portMAX_DELAY); int c = s_cfg->cur; Net* w = c == TMP ? &s_tmp : c >= 0 && c < NETS ? &s_cfg->n[c] : nullptr; bool go = w && w->kind; if (go) s->n = *w; s_kick = false; noOdtp(s->n, s_fall == s_gen); s->gen = s_gen;
+#if CONFIG_MMDVM_LITE
+		Session* s = new (sBuf) Session;
+#else
+		Session* s = new Session;
+#endif
+		xSemaphoreTake(s_m, portMAX_DELAY); int c = s_cfg->cur; Net* w = c == TMP ? &s_tmp : c >= 0 && c < NETS ? &s_cfg->n[c] : nullptr; bool go = w && w->kind; if (go) s->n = *w; s_kick = false; noOdtp(s->n, s_fall == s_gen); s->gen = s_gen;
 		if (go && s->dmr() && modemOn()) { int def = 0; s->sm = modemDuplex() ? 3 : 2; for (int i = 0; i < NETS; i++) if (usable(i)) { if (s_pre[i] == DEFR && autoOn(i)) def |= slotsOf(i); if (!s->pre && sameSrv(s_cfg->n[i], *w)) { s->pre = s_pre[i]; s->sm = slotsOf(i); } }
 			const int libre = s->sm & ~def; if (libre) { s->all = libre; if (!s->pre) { s->pre = DEFR; s->sm = libre; } } }
 		xSemaphoreGive(s_m); for (int t = 0; go && t < 30; t++) { bool busy = false; for (int q = 0; q < AUX; q++) busy |= s_auxOn[q] && (s->dmr() || s->n.kind == P25K ? sameSrv(s_auxN[q], s->n) : s_auxN[q].kind == s->n.kind); if (!busy) break; vTaskDelay(100); }
-		if (go) s->run(); else { s_link = 0; s_runGen = s->gen; } delete s; }
+		if (go) s->run(); else { s_link = 0; s_runGen = s->gen; }
+#if CONFIG_MMDVM_LITE
+		s->~Session();      // se destruye pero el bloque sBuf se reutiliza en la siguiente vuelta
+#else
+		delete s;
+#endif
+	}
 }
 // ---------------------------------------------------------------- web
 static bool same(const char* a, const char* b) { size_t n = strlen(b); if (strlen(a) != n) return false; int d = 0; for (size_t i = 0; i < n; i++) d |= a[i] ^ b[i]; return d == 0; }

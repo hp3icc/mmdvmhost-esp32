@@ -27,20 +27,28 @@
 #include <cstring>
 
 CDMREmbeddedData::CDMREmbeddedData() :
+#if !CONFIG_MMDVM_LITE
 m_raw(nullptr),
+#endif
 m_state(LC_STATE::NONE),
+#if !CONFIG_MMDVM_LITE
 m_data(nullptr),
+#endif
 m_FLCO(FLCO::GROUP),
 m_valid(false)
 {
+#if !CONFIG_MMDVM_LITE
 	m_raw  = new bool[128U];
 	m_data = new bool[72U];
+#endif
 }
 
 CDMREmbeddedData::~CDMREmbeddedData()
 {
+#if !CONFIG_MMDVM_LITE
 	delete[] m_raw;
 	delete[] m_data;
+#endif
 }
 
 // Add LC data (which may consist of 4 blocks) to the data store
