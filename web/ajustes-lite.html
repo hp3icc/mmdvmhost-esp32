@@ -15,6 +15,7 @@
 <div id="etxB" hidden><label for="etx">Frecuencia TX (MHz)</label><input id="etx" inputmode="decimal"></div>
 <div id="eccB" hidden><label for="ecc">Código de color (DMR)</label><input id="ecc" type="number" min="0" max="15"></div>
 <div id="eranB" hidden><label for="eran">RAN (NXDN)</label><input id="eran" type="number" min="0" max="63"></div>
+<div id="enacB" hidden><label for="enac">NAC (P25, hexadecimal)</label><input id="enac" maxlength="3" autocapitalize="characters"></div>
 <div id="esfrB" hidden><label class="ck"><input type="checkbox" id="esfr">SFR: repetidor de una sola frecuencia</label></div>
 <label for="ept">Pin TX de la placa → RX del módem (GPIO)</label><input id="ept" inputmode="numeric">
 <label for="epr">Pin RX de la placa → TX del módem (GPIO)</label><input id="epr" inputmode="numeric"><small>Libres: 4,5,13,14,16,17,18,19,21,22,23,25,26,27,32,33.</small>
@@ -95,6 +96,7 @@ async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",
     $("erx").value=(c.rx/1e6).toFixed(4);$("edup").checked=dup;$("etxB").hidden=!dup;if(dup)$("etx").value=(c.tx/1e6).toFixed(4);
     $("eccB").hidden=curMode!==0;$("ecc").value=c.cc??1;$("esfrB").hidden=!(curMode===0&&!dup);$("esfr").checked=!!c.sfr;
     $("eranB").hidden=curMode!==3;$("eran").value=c.ran??1;
+    $("enacB").hidden=curMode!==2;$("enac").value=c.nac??"293";
     $("ept").value=c.tp??17;$("epr").value=c.rp??16;$("eopen").checked=!!c.open;$("elvl").value=c.level??50;$("eorx").value=c.orx||0;$("eotx").value=c.otx||0;
     $("med").hidden=false;loadNet();
   }else{$("mi").textContent="Sin módem activo: la placa funciona solo como panel.";$("med").hidden=true;}
@@ -133,6 +135,7 @@ $("mf").onsubmit=async e=>{e.preventDefault();const b=$("mf").querySelector("but
       level:+$("elvl").value||50,orx:+$("eorx").value||0,otx:+$("eotx").value||0,tp:+$("ept").value||17,rp:+$("epr").value||16,
       open:$("eopen").checked,sfr:curMode===0&&!dup&&$("esfr").checked};
     if(curMode===3)mbody.ran=Math.max(0,Math.min(63,+$("eran").value||0));      // RAN solo en NXDN
+    if(curMode===2)mbody.nac=($("enac").value||"293").trim();                     // NAC solo en P25
     await post("/api/modem",mbody);
     $("mfe").className="ok";$("mfe").textContent="Guardado, reiniciando…";setTimeout(()=>location.href="/",8000);
   }catch(x){$("mfe").className="err";$("mfe").textContent=x.message||"No se pudo guardar";b.disabled=false;}

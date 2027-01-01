@@ -58,11 +58,12 @@ static void initSeq() {
 static void applyFlip() { cmd(s_flip ? 0xA0 : 0xA1); cmd(s_flip ? 0xC0 : 0xC8); }
 
 static int64_t s_lastAct = 0;      // ultima vez que hubo actividad (para atenuar)
+static bool s_off = false;          // pantalla apagada por inactividad
 
 static void draw() {
 	clr();
 	// Mensaje puntual (reinicio/borrado): tiene prioridad unos segundos.
-	if (esp_timer_get_time() < s_msgUntil) { text(0, 3, s_msg); flush(); contrast(s_bri); return; }
+	if (esp_timer_get_time() < s_msgUntil) { if (s_off) { cmd(0xAF); s_off = false; } text(0, 3, s_msg); flush(); contrast(s_bri); s_curBri = s_bri; return; }
 
 	static const char* MODES[] = { "DMR", "YSF", "P25", "NXDN", "DSTAR", "M17" };
 	Station st = stationGet(); uint8_t md = modemMode();
@@ -98,15 +99,17 @@ static void draw() {
 			} else { text(0, 3, "En espera"); }
 		}
 	}
-	flush();
-
 	// Atenuado en espera (estilo Zum-AMBE): se detecta la actividad por el cambio de version
-	// del registro (fiable aunque la TG tenga trafico); a los 30 s sin novedad baja al minimo.
+	// del registro (fiable aunque la TG tenga trafico); a los 30 s sin novedad apaga la pantalla
+	// (minimo real, casi apagado) y la enciende al instante con cualquier actividad.
 	static unsigned s_lastVer = 0;
 	int64_t now = esp_timer_get_time();
 	unsigned v = activityVersion(); if (act || v != s_lastVer) { s_lastVer = v; s_lastAct = now; }
-	int want = (now - s_lastAct > 30000000) ? 0 : (int)s_bri;      // 0 = brillo minimo real del SSD1306
-	if (want != s_curBri) { contrast((uint8_t)want); s_curBri = want; }
+	bool idle = now - s_lastAct > 30000000;
+	if (idle) { if (!s_off) { cmd(0xAE); s_off = true; } return; }      // pantalla apagada: no hace falta redibujar
+	if (s_off) { cmd(0xAF); s_off = false; s_curBri = -1; }             // despierta
+	flush();
+	if ((int)s_bri != s_curBri) { contrast(s_bri); s_curBri = s_bri; }
 }
 
 static void oledTask(void*) {
