@@ -95,10 +95,12 @@ static void draw() {
 	}
 	flush();
 
-	// Atenuado en espera (estilo Zum-AMBE): a los 30 s sin actividad baja el brillo.
+	// Atenuado en espera (estilo Zum-AMBE): se detecta la actividad por el cambio de version
+	// del registro (fiable aunque la TG tenga trafico); a los 30 s sin novedad baja al minimo.
+	static unsigned s_lastVer = 0;
 	int64_t now = esp_timer_get_time();
-	if (act) s_lastAct = now;
-	int want = (now - s_lastAct > 30000000) ? (s_bri > 20 ? 8 : 1) : (int)s_bri;
+	unsigned v = activityVersion(); if (act || v != s_lastVer) { s_lastVer = v; s_lastAct = now; }
+	int want = (now - s_lastAct > 30000000) ? 0 : (int)s_bri;      // 0 = brillo minimo real del SSD1306
 	if (want != s_curBri) { contrast((uint8_t)want); s_curBri = want; }
 }
 
@@ -132,7 +134,9 @@ static esp_err_t oledSet(httpd_req_t* r) {
 	oledSave(); return httpd_resp_sendstr(r, "ok");
 }
 void oledRegister(void* httpd_handle) {
-	if (!s_on) return; httpd_handle_t h = (httpd_handle_t)httpd_handle;
+	// Registrar siempre: webStart() corre antes que oledInit(), asi que aqui s_on aun es false.
+	// El GET informa present segun s_on (ya correcto cuando el navegador consulta).
+	httpd_handle_t h = (httpd_handle_t)httpd_handle;
 	const httpd_uri_t u[] = { {"/api/oled", HTTP_GET, oledGet, nullptr}, {"/api/oled", HTTP_POST, oledSet, nullptr} };
 	for (auto& x : u) httpd_register_uri_handler(h, &x);
 }
