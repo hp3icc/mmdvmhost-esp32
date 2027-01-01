@@ -32,13 +32,14 @@ static void js(std::string& o, const char* s) { o += '"'; for (; *s; s++) { unsi
 #if SOC_TEMP_SENSOR_SUPPORTED
 static temperature_sensor_handle_t s_ts;
 #endif
-// El mismo JSON que daba el colector del panel.
-static std::string state() {
-	Station s = stationGet(); { std::string oc; uint32_t oi; listenOwner(oc, oi); if (!oc.empty()) { strlcpy(s.call, oc.c_str(), sizeof s.call);  s.id = oi; } }  auto b = [](bool x) { return x ? "true" : "false"; }; float t = 0; char n[64]; time_t now = time(nullptr); unsigned up = esp_timer_get_time() / 1000000;
-	std::string o;
+// El mismo JSON que daba el colector del panel. Rellena el buffer del llamante
+// (en lite se reutiliza uno estatico: no se pide heap en cada refresco -> no hay bad_alloc).
+static void buildState(std::string& o) {
+	o.clear();
 #if CONFIG_MMDVM_LITE
-	o.reserve(6144);      // reserva una vez: evita el doblado del string, que fragmenta el heap y acaba en bad_alloc
+	o.reserve(6144);      // la primera vez reserva; en reutilizaciones es no-op y conserva la capacidad
 #endif
+	Station s = stationGet(); { std::string oc; uint32_t oi; listenOwner(oc, oi); if (!oc.empty()) { strlcpy(s.call, oc.c_str(), sizeof s.call);  s.id = oi; } }  auto b = [](bool x) { return x ? "true" : "false"; }; float t = 0; char n[64]; time_t now = time(nullptr); unsigned up = esp_timer_get_time() / 1000000;
 	o += "{\"firmware\":"; js(o, s.fw); o += ",\"station\":{\"call\":"; js(o, s.call); o += ",\"id\":\"" + std::to_string(s.id) + "\",\"location\":"; js(o, s.loc);
 	o += ",\"rx\":" + std::to_string(s.rx) + ",\"tx\":" + std::to_string(s.tx) + ",\"modes\":{\"D-Star\":" + b(s.dstar) + ",\"DMR\":" + b(s.dmr) + ",\"YSF\":" + b(s.ysf) + ",\"P25\":" + b(s.p25) + ",\"NXDN\":" + b(s.nxdn) + ",\"M17\":" + b(s.m17) + ",\"POCSAG\":" + b(dapnetOn() || buscaRev() >= 0) + "},\"duplex\":" + b(s.duplex) + ",\"sfr\":" + b(s.sfr) + ",\"control\":false,\"temp\":";
 #if SOC_TEMP_SENSOR_SUPPORTED
@@ -59,19 +60,25 @@ static std::string state() {
 		o += a.origin[0] == 'R' ? ",\"src\":\"RF\"" : ",\"src\":\"RED\""; std::string call, name; bool known = !a.ta[0] && nameGet(a.src, !strcmp(a.mode, "NXDN"), call, name);      // con Talker Alias no se pregunta
 		o += ",\"from\":"; js(o, known ? call.c_str() : a.src); if (known) { o += ",\"id\":"; js(o, a.src); } o += ",\"to\":"; js(o, a.dst); if (known || a.ta[0]) { o += ",\"name\":"; js(o, known ? name.c_str() : a.ta); }
 		if (a.active) o += ",\"active\":true"; else { snprintf(n, sizeof n, ",\"active\":false,\"secs\":%u,\"ber\":%.1f", a.durS, a.ber); o += n; } if (a.rssi) o += ",\"rssi\":" + std::to_string(a.rssi); o += '}'; });
-	return o + "]}";
+	o += "]}";
 }
+// Envoltura para quien quiere una copia (panel full y /api.php puntual).
+static std::string state() { std::string o; buildState(o); return o; }
 // Panel en directo: un solo hilo reparte los cambios entre los navegadores abiertos.
 static const int VIEWERS = 3;
 static httpd_req_t* s_view[VIEWERS]; static bool s_new[VIEWERS]; static SemaphoreHandle_t s_vm;
 static void liveTask(void*) {
 	unsigned ver = 0; int64_t ka = 0;
+#if CONFIG_MMDVM_LITE
+	static std::string body; body.reserve(6144);      // reserva unica, con el heap lleno al arrancar
+#endif
 	for (;;) {
 		vTaskDelay(pdMS_TO_TICKS(100)); unsigned v = activityVersion() + namesVersion() + listenLinkVer() * 1000003u; int64_t t = esp_timer_get_time(); bool beat = t - ka > 15000000, any = false;
 		xSemaphoreTake(s_vm, portMAX_DELAY); for (int i = 0; i < VIEWERS; i++) any |= s_view[i] && (s_new[i] || v != ver || beat);
 #if CONFIG_MMDVM_LITE
-		// El JSON se envia en trozos (sin la copia "prefijo+estado+sufijo"), y si la memoria no da, se salta el envio en vez de abortar.
-		std::string body; if (any) { try { body = state(); } catch (...) { any = false; } }
+		// Buffer reutilizado (bajo s_vm): tras la reserva inicial NO se pide heap,
+		// asi el refresco del panel deja de competir con MMDVMHost y desaparece el bad_alloc.
+		if (any) buildState(body);
 		if (any) for (int i = 0; i < VIEWERS; i++) { if (!s_view[i] || !(s_new[i] || v != ver || beat)) continue; s_new[i] = false;
 			bool ok = httpd_resp_send_chunk(s_view[i], "event: state\ndata: ", HTTPD_RESP_USE_STRLEN) == ESP_OK && httpd_resp_send_chunk(s_view[i], body.data(), body.size()) == ESP_OK && httpd_resp_send_chunk(s_view[i], "\n\n", HTTPD_RESP_USE_STRLEN) == ESP_OK;
 			if (!ok) { httpd_sess_trigger_close(s_view[i]->handle, httpd_req_to_sockfd(s_view[i])); httpd_req_async_handler_complete(s_view[i]); s_view[i] = nullptr; } }
