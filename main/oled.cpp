@@ -70,7 +70,7 @@ void oledInit() {
 	bc.i2c_port = I2C_NUM_0; bc.sda_io_num = (gpio_num_t)OLED_SDA; bc.scl_io_num = (gpio_num_t)OLED_SCL;
 	bc.clk_source = I2C_CLK_SRC_DEFAULT; bc.glitch_ignore_cnt = 7; bc.flags.enable_internal_pullup = true;
 	i2c_master_bus_handle_t bus; if (i2c_new_master_bus(&bc, &bus) != ESP_OK) { printf("### OLED: no se pudo iniciar I2C\n"); return; }
-	uint8_t addr = 0; if (i2c_master_probe(bus, 0x3C, 60) == ESP_OK) addr = 0x3C; else if (i2c_master_probe(bus, 0x3D, 60) == ESP_OK) addr = 0x3D;
+	uint8_t addr = 0; if (i2c_master_probe(bus, 0x3C, 200) == ESP_OK) addr = 0x3C; else if (i2c_master_probe(bus, 0x3D, 200) == ESP_OK) addr = 0x3D;      // 200 ms: tolera pull-ups justos
 	if (!addr) { i2c_del_master_bus(bus); printf("### OLED: sin pantalla (sigo normal)\n"); return; }      // autodetect: si no hay, continua
 	i2c_device_config_t dc = {}; dc.dev_addr_length = I2C_ADDR_BIT_LEN_7; dc.device_address = addr; dc.scl_speed_hz = 400000;
 	if (i2c_master_bus_add_device(bus, &dc, &s_dev) != ESP_OK) { i2c_del_master_bus(bus); return; }

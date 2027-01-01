@@ -97,6 +97,10 @@ static void liveTask(void*) {
 	}
 }
 static esp_err_t stream(httpd_req_t* r) {
+#if CONFIG_MMDVM_LITE
+	// Lite no usa SSE (el panel sondea api.php): responde al instante sin retener el socket.
+	httpd_resp_set_status(r, "503 Service Unavailable"); return httpd_resp_sendstr(r, "usa api.php");
+#endif
 	int k = -1; xSemaphoreTake(s_vm, portMAX_DELAY); for (int i = 0; i < VIEWERS; i++) if (!s_view[i]) k = i;
 	if (k >= 0) { httpd_resp_set_type(r, "text/event-stream"); httpd_resp_set_hdr(r, "Cache-Control", "no-cache"); if (httpd_req_async_handler_begin(r, &s_view[k]) == ESP_OK) s_new[k] = true; else s_view[k] = nullptr; }
 	xSemaphoreGive(s_vm); if (k < 0) { httpd_resp_set_status(r, "503 Service Unavailable"); return httpd_resp_sendstr(r, "Demasiados paneles abiertos"); } return ESP_OK;
@@ -165,5 +169,7 @@ void webStart() {
 #if !CONFIG_MMDVM_LITE
 	xTaskCreatePinnedToCore([](void*) { if (httpd_handle_t t = tlsStart()) routes(t); printf("### https: pila libre %u\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr)); vTaskDelete(nullptr); }, "https", 12288, nullptr, 3, nullptr, 0);
 #endif
-	xTaskCreatePinnedToCore(liveTask, "panel", 6144, nullptr, 3, nullptr, 0);
+#if !CONFIG_MMDVM_LITE
+	xTaskCreatePinnedToCore(liveTask, "panel", 6144, nullptr, 3, nullptr, 0);      // SSE solo en full; lite sondea api.php y ahorra esta pila
+#endif
 }

@@ -261,7 +261,7 @@ function show(txt) {
 async function poll() {
   clearTimeout(timer); timer = 0;
   if (live) return;
-  timer = setTimeout(poll, 5000);
+  timer = setTimeout(poll, 2000);
   if (busy || document.hidden) return;
   busy = true;
   try {
@@ -273,17 +273,7 @@ async function poll() {
   }
   busy = false;
 }
-function connectLive() {
-  if (!window.EventSource) return poll();
-  const es = new EventSource('live/stream');
-  const fail = () => { es.close(); clearTimeout(guard); live = null; setTimeout(connectLive, 5000); if (!timer) poll(); };
-  // El recolector da señal cada 15 s; si falta, la conexión murió sin avisar
-  const alive = () => { clearTimeout(guard); guard = setTimeout(fail, 40000); };
-  alive();
-  es.addEventListener('ka', alive);
-  es.addEventListener('state', e => { alive(); live = es; clearTimeout(timer); timer = 0; show(e.data); via(last.names && !last.names.dmr ? 'noNames' : 'viaLive'); });
-  es.onerror = fail;
-}
+// Lite: sondeo cada 2 s a api.php. Sin SSE: no deja sockets abiertos ni satura al refrescar.
 $('lang').onclick = () => {
   lang = lang === 'es' ? 'en' : 'es';
   try { localStorage.setItem('dashLang', lang); } catch (e) {}
@@ -291,7 +281,7 @@ $('lang').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (last) render(last); if (!live) poll(); });
 translate();
-connectLive();
+poll();
 fetch('api/sys').then(r => r.json()).then(s => { if (s && s.app) $('rev').textContent = s.app; }).catch(() => {});
 </script>
 <a id="ajBtn" href="/config">⚙ Ajustes</a><style>#ajBtn{position:fixed;right:14px;bottom:14px;z-index:5;background:#39427c;color:#eef;font-weight:700;text-decoration:none;padding:.7rem 1.1rem;border-radius:10px;box-shadow:0 6px 20px #0007;font-family:system-ui,sans-serif}#ajBtn:active{background:#2c3468}</style></body>
