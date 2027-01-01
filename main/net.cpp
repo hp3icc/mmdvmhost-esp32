@@ -117,8 +117,9 @@ static void netTask(void*) {
 		// Con alguien en la WiFi propia se reintenta menos: cada busqueda le corta un momento.
 		if (!s_up && !s_scan && haveNet() && t - s_try >= (s_clients > 0 ? 30u : 10u)) connectSta();
 #if CONFIG_MMDVM_LITE
-		// El AP es solo provision: en cuanto enlaza con la WiFi guardada se apaga y no vuelve hasta el proximo arranque.
-		(void)latched; if (s_up && !latched) { latched = true; setAp(false); }
+		// El AP es provision: sigue encendido tras conectar (para que el asistente muestre la IP obtenida, prueba de exito);
+		// se apaga solo cuando ya nadie esta en el AP, y no vuelve hasta el proximo arranque.
+		if (s_up && !latched && s_clients == 0 && t - s_since > 20) { latched = true; setAp(false); }
 #else
 		if (s_up && s_clients == 0 && t - s_since > 120) setAp(false);
 		if (!s_up && t - s_since > 60) setAp(true);

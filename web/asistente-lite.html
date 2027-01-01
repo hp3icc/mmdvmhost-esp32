@@ -173,7 +173,7 @@ async function saveModo(on){
     sfr:modo===0&&simplex()&&$("sfrk").checked,udp:""});
   finModo();
 }
-function finModo(){$("h1").textContent="";for(const s of["p1","p2","p3","m1","m2","m3"])$(s).hidden=true;$("bk").hidden=true;$("p4").hidden=false;$("ft").textContent="Guardado, la placa se reinicia…";const a=document.createElement("a");a.href=a.textContent="/";$("fx").replaceChildren("Reconecta a tu WiFi y abre el panel:",document.createElement("br"),a);}
+function finModo(){$("h1").textContent="";for(const s of["p1","p2","p3","m1","m2","m3"])$(s).hidden=true;$("bk").hidden=true;$("p4").hidden=false;$("ft").textContent="Guardado, reiniciando…";$("fx").textContent="Te llevo al panel en unos segundos…";setTimeout(()=>location.href="/",8000);}
 
 // ---- arranque ----
 if(MODO)startModo(); else go("p1",false);

@@ -676,7 +676,8 @@ void listenInit() {
 #if CONFIG_MMDVM_LITE
 	// sendTask es la radio de navegador (fuera en lite). listenTask es el gateway que
 	// puentea MMDVMHost con el reflector: imprescindible para cualquier modo del modem.
-	xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 0);
+	// Core 1 (con MMDVMHost): deja el core 0 para WiFi/lwIP/httpd y el panel no se corta con EAGAIN.
+	xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 1);
 #else
 	xTaskCreatePinnedToCore(sendTask, "voz", 4096, nullptr, 6, nullptr, 0); xTaskCreatePinnedToCore(listenTask, "escucha", 8192, nullptr, 5, nullptr, 0);
 #endif
@@ -686,9 +687,9 @@ void listenRadio() { if (!modemOn()) return; wiresxStart();
 #if CONFIG_MMDVM_LITE
 	// Solo las tareas del modo elegido: hub/aux son de DMR, p25Task de P25; el resto de modos
 	// los puentea listenTask. Así en ESP32 clásico no se agotan la RAM ni los sockets.
-	const uint8_t md = modemMode();
-	if (md == 0) { xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
-	else if (md == 2) { xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); } }
+	const uint8_t md = modemMode();      // core 1: junto a MMDVMHost, para no competir con la red en el core 0
+	if (md == 0) { xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 1, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 1, MMDVM_CAP); } }
+	else if (md == 2) { xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 1, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 1, MMDVM_CAP); } }
 #else
 	xTaskCreatePinnedToCoreWithCaps(hubTask, "radio", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); xTaskCreatePinnedToCoreWithCaps(p25Task, "radio25", 4096, nullptr, 7, nullptr, 0, MMDVM_CAP); for (int i = 0; i < AUX; i++) { s_auxI[i] = -1; char t[8]; snprintf(t, sizeof t, "red%d", i); xTaskCreatePinnedToCoreWithCaps(auxTask, t, 8192, (void*)intptr_t(i), 5, nullptr, 0, MMDVM_CAP); }
 #endif
