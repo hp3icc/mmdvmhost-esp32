@@ -40,7 +40,7 @@ static void draw() {
 	clr();
 	Station st = stationGet();
 	text(0, 0, st.call[0] ? st.call : "MMDVM");
-	char l[24];
+	char l[64];      // la pantalla recorta al pintar; holgado para que no avise de truncado
 	// Actividad mas reciente (anillo en RAM); el nombre del TA se resuelve bajo el candado.
 	Activity cur{}; bool has = false; char nm[40] = "";
 	activitySnapshot([&](const Activity& a) { if (!has) { cur = a; has = true; const char* n = a.ta[0] ? a.ta : nameLookup(a.src); if (n) strlcpy(nm, n, sizeof nm); } });
