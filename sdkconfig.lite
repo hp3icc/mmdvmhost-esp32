@@ -17,14 +17,15 @@ CONFIG_ESP_HTTPS_SERVER_ENABLE=n
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 
-# --- WiFi/lwIP: menos buffers en RAM interna (en el S3 iban a PSRAM).
-# Un hotspot mueve poco trafico. Los topes DINAMICOS son criticos: con 32, en una rafaga
-# WiFi agarra hasta ~50 KB del heap y deja a MMDVMHost sin memoria para decodificar DMR
-# (new -> bad_alloc -> reinicio). Bajandolos, WiFi no acapara y MMDVMHost siempre tiene RAM. ---
-CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
-CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=12
-CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=12
-CONFIG_ESP_WIFI_CACHE_TX_BUFFER_NUM=8
+# --- WiFi/lwIP: buffers en RAM interna (en el S3 iran a PSRAM).
+# Con el panel ya reutilizando un buffer estatico, el heap no lo acapara nadie, asi que
+# NO hace falta estrangular el WiFi. Recortarlos de mas (6/12/12) tiraba el ping y daba
+# "send: 11" (EAGAIN). STATIC_RX manda en las tramas entrantes (ping); DYNAMIC_TX, en las
+# salientes (respuestas/httpd). Valores intermedios: fiables sin que WiFi agote el heap. ---
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=24
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=24
+CONFIG_ESP_WIFI_CACHE_TX_BUFFER_NUM=16
 
 # --- Red al core 0, lejos de MMDVMHost (core 1, 50% CPU).
 # Sin esto, la tarea TCP/IP de lwIP cae en el core 1, se retrasa procesando ACKs
