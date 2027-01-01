@@ -46,7 +46,7 @@ extern "C" void app_main() {
 	oledInit();      // OLED I2C opcional: autodetecta 0x3C/0x3D y muestra la actividad; si no hay, sigue igual
 	// Lite: MMDVMHost (y sus modos) solo arranca si el usuario configuro y habilito el modem.
 	// Placa nueva = modem apagado = no arrancan los 6 modos -> la red (lwIP) y el AP quedan libres para configurar.
-	if (modemOn()) xTaskCreatePinnedToCore(hostTask, "mmdvmhost", 14336, nullptr, 10, &s_host, 1);
+	if (modemOn()) xTaskCreatePinnedToCore(hostTask, "mmdvmhost", 10240, nullptr, 10, &s_host, 1);      // marca de agua real ~7 KB usados; 10 KB deja ~3 KB de margen y libera 4 KB
 	else printf("### MMDVMHost en espera: habilita el modem en los ajustes para activar un modo\n");
 #else
 	xTaskCreatePinnedToCore(hostTask, "mmdvmhost", 14336, nullptr, 10, &s_host, 1);      // 24576 era excesivo: pico real ~7 KB

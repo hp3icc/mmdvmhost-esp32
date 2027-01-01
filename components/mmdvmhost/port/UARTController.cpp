@@ -17,7 +17,13 @@ bool CUARTController::open() {
 	int port = 1, tx = -1, rx = -1;
 	if (::sscanf(m_device.c_str(), "uart%d:%d,%d", &port, &tx, &rx) != 3) { LogError("Puerto del modem no valido: %s", m_device.c_str()); return false; }
 	uart_config_t c = {}; c.baud_rate = int(m_speed); c.data_bits = UART_DATA_8_BITS; c.parity = UART_PARITY_DISABLE; c.stop_bits = UART_STOP_BITS_1; c.source_clk = UART_SCLK_DEFAULT;
+#if CONFIG_MMDVM_LITE
+	// ESP32 clasico: 8 KB (4096+4096) era excesivo para tramas MMDVM pequenas y hacia fallar
+	// el "UART driver malloc error". 2 KB RX y TX sincrono (0) bastan y liberan ~6 KB.
+	if (uart_driver_install(uart_port_t(port), 2048, 0, 0, nullptr, 0) != ESP_OK) return false;
+#else
 	if (uart_driver_install(uart_port_t(port), 4096, 4096, 0, nullptr, 0) != ESP_OK) return false;
+#endif
 	if (uart_param_config(uart_port_t(port), &c) != ESP_OK || uart_set_pin(uart_port_t(port), tx, rx, -1, -1) != ESP_OK) { uart_driver_delete(uart_port_t(port)); return false; }
 	m_fd = port; return true;
 }
