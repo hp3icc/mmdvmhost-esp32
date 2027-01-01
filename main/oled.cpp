@@ -8,6 +8,7 @@
 #include "port.h"
 #include "net.h"
 #include "modem.h"
+#include "listen.h"
 #include "driver/i2c_master.h"
 #include "esp_http_server.h"
 #include "esp_netif.h"      // IPSTR / IP2STR
@@ -63,8 +64,10 @@ static void draw() {
 	// Mensaje puntual (reinicio/borrado): tiene prioridad unos segundos.
 	if (esp_timer_get_time() < s_msgUntil) { text(0, 3, s_msg); flush(); contrast(s_bri); return; }
 
-	Station st = stationGet();
+	static const char* MODES[] = { "DMR", "YSF", "P25", "NXDN", "DSTAR", "M17" };
+	Station st = stationGet(); uint8_t md = modemMode();
 	text(0, 0, st.call[0] ? st.call : "MMDVM");
+	if (modemOn() && md < 6) { const char* mn = MODES[md]; text(128 - (int)strlen(mn) * 6, 0, mn); }      // modo a la derecha del indicativo
 	char l[64]; bool act = false;
 
 	if (!netConfigured()) {             // recien estrenada: modo AP, a configurar
@@ -75,8 +78,10 @@ static void draw() {
 		text(0, 3, "Conectando WiFi...");
 		if (netApOn()) text(0, 5, "AP: 192.168.4.1");
 	} else {
-		// Conectada: IP + actividad o espera.
-		esp_ip4_addr_t a = { netIp() }; snprintf(l, sizeof l, "IP " IPSTR, IP2STR(&a)); text(0, 1, l);
+		// Conectada: si DMR activo, los 9 digitos (DMR ID + ESSID); si no, la IP.
+		uint32_t fid = listenDmrFull();
+		if (modemOn() && md == 0 && fid) { snprintf(l, sizeof l, "ID %lu", (unsigned long)fid); text(0, 1, l); }
+		else { esp_ip4_addr_t a = { netIp() }; snprintf(l, sizeof l, "IP " IPSTR, IP2STR(&a)); text(0, 1, l); }
 		if (!modemOn()) { text(0, 3, "Solo panel"); text(0, 4, "(sin modem activo)"); }
 		else {
 			Activity cur{}; bool has = false; char nm[40] = "";

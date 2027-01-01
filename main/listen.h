@@ -8,6 +8,7 @@ void listenStart(httpd_handle_t h);
 void listenRadio();      // con modem: las redes DMR del walkie
 void listenPrefixes();   // reparto de prefijos la primera vez
 void listenOwner(std::string& call, uint32_t& id);
+uint32_t listenDmrFull();      // ID DMR completo con ESSID (9 digitos), o 0
 struct cJSON; bool listenSet(const cJSON* red, int i);      // guarda una red (mismos campos que /api/nets)
 // Para la tecla WIRES-X del walkie
 uint8_t* listenList(size_t& n);                            // lista de reflectores en gzip, copiada (hay que liberarla)

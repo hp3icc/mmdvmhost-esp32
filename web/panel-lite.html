@@ -174,7 +174,7 @@ function leds(s, live) {
 }
 function render(d) {
     const s = d.station;
-    document.title = `Hotspot: ${s.call} - ${s.id}   MMDVMHost Dashboard by HP3ICC`;
+    document.title = `Hotspot: ${s.call}${s.id ? ' - ' + s.id : ''}   MMDVMHost Dashboard by HP3ICC`;
     const mhz = f => (f / 1e6).toFixed(4) + ' MHz';
     dots(s.call, $('call'));
     dots(String(s.id), $('dmrid'));

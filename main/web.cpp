@@ -39,8 +39,10 @@ static void buildState(std::string& o) {
 #if CONFIG_MMDVM_LITE
 	o.reserve(6144);      // la primera vez reserva; en reutilizaciones es no-op y conserva la capacidad
 #endif
-	Station s = stationGet(); { std::string oc; uint32_t oi; listenOwner(oc, oi); if (!oc.empty()) { strlcpy(s.call, oc.c_str(), sizeof s.call);  s.id = oi; } }  auto b = [](bool x) { return x ? "true" : "false"; }; float t = 0; char n[64]; time_t now = time(nullptr); unsigned up = esp_timer_get_time() / 1000000;
-	o += "{\"firmware\":"; js(o, s.fw); o += ",\"station\":{\"call\":"; js(o, s.call); o += ",\"id\":\"" + std::to_string(s.id) + "\",\"location\":"; js(o, s.loc);
+	Station s = stationGet(); { std::string oc; uint32_t oi; listenOwner(oc, oi); if (!oc.empty()) strlcpy(s.call, oc.c_str(), sizeof s.call); }
+	{ uint32_t full = listenDmrFull(); s.id = full ? full : netDmrId(); }      // DMR: completo con ESSID; otros modos: el DMR ID de alta; 0 si el usuario no puso nada
+	auto b = [](bool x) { return x ? "true" : "false"; }; float t = 0; char n[64]; time_t now = time(nullptr); unsigned up = esp_timer_get_time() / 1000000;
+	o += "{\"firmware\":"; js(o, s.fw); o += ",\"station\":{\"call\":"; js(o, s.call); o += ",\"id\":\""; if (s.id) o += std::to_string(s.id); o += "\",\"location\":"; js(o, s.loc);
 	o += ",\"rx\":" + std::to_string(s.rx) + ",\"tx\":" + std::to_string(s.tx) + ",\"modes\":{\"D-Star\":" + b(s.dstar) + ",\"DMR\":" + b(s.dmr) + ",\"YSF\":" + b(s.ysf) + ",\"P25\":" + b(s.p25) + ",\"NXDN\":" + b(s.nxdn) + ",\"M17\":" + b(s.m17) + ",\"POCSAG\":" + b(dapnetOn() || buscaRev() >= 0) + "},\"duplex\":" + b(s.duplex) + ",\"sfr\":" + b(s.sfr) + ",\"control\":false,\"temp\":";
 #if SOC_TEMP_SENSOR_SUPPORTED
 	if (s_ts && temperature_sensor_get_celsius(s_ts, &t) == ESP_OK) { snprintf(n, sizeof n, "%.0f", t); o += n; } else o += "null";

@@ -719,3 +719,9 @@ void listenStart(httpd_handle_t h) {
 void listenOwner(std::string& call, uint32_t& id) {
 	call = netCall(); id = 0; if (!s_m) return; xSemaphoreTake(s_m, portMAX_DELAY); for (const Net& n : s_cfg->n) { if (!n.kind) continue; if (call.empty()) call = n.call; if (!id && isDmr(n.kind)) id = n.id > 16777215 ? n.id / 100 : n.id; } xSemaphoreGive(s_m);
 }
+// ID DMR completo (7 digitos + ESSID de 2 = 9) de la red DMR configurada; 0 si no hay.
+uint32_t listenDmrFull() {
+	uint32_t id = 0; if (!s_m) return 0; xSemaphoreTake(s_m, portMAX_DELAY);
+	for (const Net& n : s_cfg->n) { if (n.kind && isDmr(n.kind) && n.id > 16777215) { id = n.id; break; } }
+	xSemaphoreGive(s_m); return id;
+}

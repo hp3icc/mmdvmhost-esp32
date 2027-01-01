@@ -26,6 +26,7 @@
 <label for="epo">Puerto</label><input id="epo" inputmode="numeric">
 <div id="epwB"><label for="epw">Contraseña (vacío = dejar igual)</label><input id="epw" type="password" maxlength="63" autocomplete="off"></div>
 <div id="eoptB"><label for="eopt">Options</label><input id="eopt" autocapitalize="off" autocomplete="off"></div>
+<div id="esufB" hidden><label for="esuf">ESSID (sufijo, 2 dígitos)</label><input id="esuf" inputmode="numeric" maxlength="2" placeholder="01"></div>
 <div id="emodB" hidden><label for="emod">Módulo (letra)</label><input id="emod" maxlength="1" autocapitalize="characters"></div>
 <div id="etgB" hidden><label for="etg">TG / sala</label><input id="etg" inputmode="numeric"></div>
 </div>
@@ -37,8 +38,8 @@
 
 <section><h2>Clave del panel</h2><p style="margin:.2rem 0;color:#b9c0e6">Usuario: admin. Protege solo estos ajustes; el AP y el panel quedan abiertos.</p><form id="kf"><label for="k1">Clave nueva</label><input id="k1" type="password" required minlength="8" maxlength="63" pattern="[!-~]+" autocomplete="new-password"><label for="k2">Repítela</label><input id="k2" type="password" required autocomplete="new-password"><button>Cambiar clave</button></form><div id="ke" role="alert"></div></section>
 
-<section id="oledSec" hidden><h2>Pantalla OLED</h2><p style="margin:.2rem 0;color:#b9c0e6">Se atenúa sola en espera.</p>
-<label for="obri">Brillo</label><input id="obri" type="range" min="1" max="255" step="1">
+<section id="oledSec" hidden><h2>Pantalla OLED</h2><p style="margin:.2rem 0;color:#b9c0e6">En espera se atenúa sola al mínimo.</p>
+<label>Brillo</label><div style="display:flex;gap:.6rem;margin:.3rem 0 .6rem"><button type="button" id="obHi" class="s">Alto</button><button type="button" id="obMe" class="s">Medio</button></div>
 <label class="ck"><input type="checkbox" id="oflip">Girar 180°</label><div id="oe" role="status"></div></section>
 
 <section><h2>Sistema</h2><div id="sy" role="status">Consultando…</div>
@@ -67,14 +68,17 @@ if(pw)enter().then(r=>{if(r){$("login").hidden=true;$("app").hidden=false;start(
 function start(modemResp){loadModo(modemResp);loadWifi();loadSys();loadOled();}
 
 // ---- OLED (brillo/giro); solo si hay pantalla ----
+const OLED_HI=255,OLED_ME=120;      // brillo alto / medio (estilo Zum-AMBE); atenuado = mínimo en firmware
 async function loadOled(){try{const o=await(await fetch("/api/oled",{headers:H()})).json();
-  if(!o||!o.present)return;$("oledSec").hidden=false;$("obri").value=o.bri||255;$("oflip").checked=!!o.flip;
-  const send=async()=>{$("oe").textContent="";try{await post("/api/oled",{bri:+$("obri").value,flip:$("oflip").checked});}catch(e){$("oe").textContent="No se pudo aplicar";$("oe").className="err";}};
-  $("obri").onchange=send;$("oflip").onchange=send;
+  if(!o||!o.present)return;$("oledSec").hidden=false;$("oflip").checked=!!o.flip;
+  let bri=(o.bri||OLED_HI)>=200?OLED_HI:OLED_ME;
+  const mark=()=>{$("obHi").style.fontWeight=bri===OLED_HI?"800":"400";$("obMe").style.fontWeight=bri===OLED_ME?"800":"400";};
+  const send=async v=>{bri=v;mark();$("oe").textContent="";try{await post("/api/oled",{bri,flip:$("oflip").checked});}catch(e){$("oe").textContent="No se pudo aplicar";$("oe").className="err";}};
+  mark();$("obHi").onclick=()=>send(OLED_HI);$("obMe").onclick=()=>send(OLED_ME);$("oflip").onchange=()=>send(bri);
 }catch(e){}}
 
 // ---- modo ----
-let curMode=0,curNet=-1,curKind=0;
+let curMode=0,curNet=-1,curKind=0,curDmrid=0;
 async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",{headers:H()})).json();
   if(c.on){$("mi").innerHTML=`<div class="row"><span>Modo activo</span><b>${MODES[c.mode]||"?"}</b></div>`+
     `<div class="row"><span>Frecuencia RX</span><b>${mhz(c.rx)}</b></div>`+
@@ -86,7 +90,7 @@ async function loadModo(resp){try{const c=await (resp||await fetch("/api/modem",
     `<div class="row"><span>Pines módem (TX/RX)</span><b>GPIO ${c.tp} / ${c.rp}</b></div>`+
     (c.fw?`<div class="row"><span>Firmware módem</span><b>${c.fw}</b></div>`:"");
     // precargar el editor del modo actual
-    curMode=c.mode||0;const dup=c.rx!==c.tx;
+    curMode=c.mode||0;curDmrid=c.dmrid||0;const dup=c.rx!==c.tx;
     $("erx").value=(c.rx/1e6).toFixed(4);$("edup").checked=dup;$("etxB").hidden=!dup;if(dup)$("etx").value=(c.tx/1e6).toFixed(4);
     $("eccB").hidden=curMode!==0;$("ecc").value=c.cc??1;$("esfrB").hidden=!(curMode===0&&!dup);$("esfr").checked=!!c.sfr;
     $("ept").value=c.tp??17;$("epr").value=c.rp??16;$("eopen").checked=!!c.open;$("elvl").value=c.level??50;$("eorx").value=c.orx||0;$("eotx").value=c.otx||0;
@@ -103,6 +107,7 @@ async function loadNet(){try{const d=await(await fetch("/api/nets",{headers:H()}
   curNet=act?act.i:(typeof d.cur==="number"&&d.cur>=0?d.cur:0);
   $("eh").value=act?(act.host||""):"";$("epo").value=act?(act.port||62031):62031;
   const dmr=curKind===3;$("epwB").hidden=!dmr;$("eoptB").hidden=!dmr;$("eopt").value=act?(act.opt||""):"";
+  $("esufB").hidden=!dmr;if(dmr)$("esuf").value=act&&act.id?String(act.id%100).padStart(2,"0"):"";
   $("emodB").hidden=!(curKind===7||curKind===1);if(!$("emodB").hidden)$("emod").value=act?(act.module||"A"):"A";
   $("etgB").hidden=!(curKind===5||curKind===6);if(!$("etgB").hidden)$("etg").value=act&&act.tg?act.tg:"";
 }catch(e){$("enetB").hidden=true;curNet=-1;}}
@@ -115,7 +120,9 @@ $("mf").onsubmit=async e=>{e.preventDefault();const b=$("mf").querySelector("but
     if(curNet>=0){const body={i:curNet,host:$("eh").value.trim(),port:+$("epo").value||62031};
       if(!body.host)throw Error("Falta el host del servidor");
       if($("epw").value)body.pass=$("epw").value;
-      if(curKind===3)body.opt=$("eopt").value.trim();
+      if(curKind===3){body.opt=$("eopt").value.trim();
+        const suf=($("esuf").value||"").replace(/\D/g,"").slice(-2);
+        if(curDmrid&&suf)body.id=+(String(curDmrid)+suf.padStart(2,"0"));}      // DMR ID de alta + ESSID = 9 dígitos
       if(curKind===7||curKind===1)body.module=($("emod").value||"A").toUpperCase();
       if(curKind===5||curKind===6)body.tg=+$("etg").value||0;
       await post("/api/nets",body);}
