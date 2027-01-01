@@ -57,8 +57,15 @@ static void buildState(std::string& o) {
 		if (hn++ >= 25) return;
 #endif
 		if (!f) o += ','; f = false; o += "{\"time\":" + std::to_string((long long)now - up + a.startS) + ",\"mode\":"; js(o, a.mode); if (a.slot) o += ",\"slot\":\"" + std::to_string(a.slot) + "\"";
-		o += a.origin[0] == 'R' ? ",\"src\":\"RF\"" : ",\"src\":\"RED\""; std::string call, name; bool known = !a.ta[0] && nameGet(a.src, !strcmp(a.mode, "NXDN"), call, name);      // con Talker Alias no se pregunta
+		o += a.origin[0] == 'R' ? ",\"src\":\"RF\"" : ",\"src\":\"RED\"";
+#if CONFIG_MMDVM_LITE
+		// Nombre del Talker Alias: el de esta transmision si vino, o el recordado para ese ID.
+		const char* nm = a.ta[0] ? a.ta : nameLookup(a.src);
+		o += ",\"from\":"; js(o, a.src); o += ",\"to\":"; js(o, a.dst); if (nm && *nm) { o += ",\"name\":"; js(o, nm); }
+#else
+		std::string call, name; bool known = !a.ta[0] && nameGet(a.src, !strcmp(a.mode, "NXDN"), call, name);      // con Talker Alias no se pregunta
 		o += ",\"from\":"; js(o, known ? call.c_str() : a.src); if (known) { o += ",\"id\":"; js(o, a.src); } o += ",\"to\":"; js(o, a.dst); if (known || a.ta[0]) { o += ",\"name\":"; js(o, known ? name.c_str() : a.ta); }
+#endif
 		if (a.active) o += ",\"active\":true"; else { snprintf(n, sizeof n, ",\"active\":false,\"secs\":%u,\"ber\":%.1f", a.durS, a.ber); o += n; } if (a.rssi) o += ",\"rssi\":" + std::to_string(a.rssi); o += '}'; });
 	o += "]}";
 }

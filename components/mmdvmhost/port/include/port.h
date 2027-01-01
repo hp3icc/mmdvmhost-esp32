@@ -4,6 +4,7 @@
 // Lo que el panel enseña de la actividad del hotspot.
 struct Activity { char mode[8]; char src[40]; char dst[24]; char ta[40]; char origin[4]; unsigned slot; bool active; float ber; int rssi; unsigned startS; unsigned durS; };
 void activitySnapshot(std::function<void(const Activity&)> cb);   // de más nueva a más vieja
+const char* nameLookup(const char* id);                          // nombre recordado del TA; usar dentro de activitySnapshot
 void logSnapshot(std::string& out);                              // últimas líneas del log
 struct Station { char call[12]; unsigned id, rx, tx; bool duplex, sfr, dstar, dmr, ysf, p25, nxdn, m17; char loc[24]; char fw[160]; };
 Station stationGet();
