@@ -38,6 +38,8 @@ extern "C" void app_main() {
 	{ // El de fabrica, siempre al dia con el firmware: solo se escribe si ha cambiado.
 		size_t l = ini_b - ini_a, i = 0; int c = 0; FILE* o = fopen("/data/MMDVM.ini", "r"); if (o) { while ((c = fgetc(o)) != EOF && i < l && c == (unsigned char)ini_a[i]) i++; fclose(o); }
 		if ((!o || c != EOF || i != l) && (o = fopen("/data/MMDVM.ini", "w"))) { fwrite(ini_a, 1, l, o); fclose(o); } }
+	// RSSI.dat: sin este fichero MMDVMHost no interpreta el RSSI. Lo creamos con el mapeo por defecto.
+	if (FILE* rf = fopen("/data/RSSI.dat", "r")) fclose(rf); else if ((rf = fopen("/data/RSSI.dat", "w"))) { fputs("30 -30\n140 -140\n141 0\n", rf); fclose(rf); }
 	ESP_ERROR_CHECK(esp_netif_init()); ESP_ERROR_CHECK(esp_event_loop_create_default());
 	netStart(); modemInit(); webStart(); listenRadio();
 	esp_register_shutdown_handler(onRestart);

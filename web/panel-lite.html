@@ -252,7 +252,7 @@ $('sfrForm').onsubmit = async e => {
 };
 // El recolector envía el estado completo y no se usa PHP. Solo si no responde se consulta api.php cada 5 s
 let live = null, timer = 0, guard, busy = false;
-function via(k) { $('via').dataset.t = k; $('via').textContent = t(k); }
+function via(k) { $('via').dataset.t = k || ''; $('via').textContent = k ? t(k) : ''; }
 function show(txt) {
   if (txt === lastTxt) return;
   last = JSON.parse(txt); lastTxt = txt;
@@ -266,7 +266,7 @@ async function poll() {
   busy = true;
   try {
     const txt = await (await fetch('api.php', {cache: 'no-store'})).text();
-    if (!live) { show(txt); via('viaPhp'); }
+    if (!live) { show(txt); via(''); }      // sondeo fijo cada 2 s: sin indicador de "recolector"
   } catch (e) {
     lastTxt = '';
     if (!live) $('status').textContent = t('error');
