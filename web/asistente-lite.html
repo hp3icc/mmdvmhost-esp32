@@ -58,6 +58,17 @@ let key="",done=false,hist=[],cur="";
 const H=()=>{const h={"X-MMDVM":"1"};if(key)h.Authorization="Basic "+btoa("admin:"+key);return h};
 const err=t=>$("er").textContent=t||"";
 async function post(u,o){const r=await fetch(u,{method:"POST",headers:H(),body:JSON.stringify(o)});if(!r.ok)throw Error(await r.text());}
+// API de nombres (la consulta el navegador): autocompletar DMR/NXDN ID desde el indicativo.
+const NAMESAPI={url:"http://datafiles.2ham.link:8888/api",on:true};
+fetch("api/sys").then(r=>r.json()).then(s=>{if(s&&s.namesApi){NAMESAPI.url=String(s.namesApi).replace(/\/+$/,"");NAMESAPI.on=!!s.namesOn;}}).catch(()=>{});
+async function lookupId(tipo,callsign){      // tipo 'dmr' o 'nxdn'; devuelve el ID o null (si no hay internet/usuario)
+  if(!NAMESAPI.on)return null;const cs=String(callsign||"").split(/[\s\/-]/)[0].toUpperCase();
+  if(!/^[A-Z0-9]{1,3}\d[A-Z]{1,4}$/.test(cs))return null;
+  try{const r=await fetch(`${NAMESAPI.url}/${tipo}/user/?lite=1&callsign=${encodeURIComponent(cs)}`,{signal:AbortSignal.timeout(6000)});
+    if(!r.ok)return null;const res=(await r.json()).results||[];return res[0]?res[0].id:null;}catch(e){return null;}
+}
+// Al escribir el indicativo, si el DMR ID esta vacio, lo rellena la API (editable; vacio si no existe).
+$("call").addEventListener("blur",async()=>{const el=$("id");if(el.value)return;const v=await lookupId("dmr",$("call").value);if(v&&!el.value)el.value=v;});
 function go(id,back){if(cur&&back!==false)hist.push(cur);cur=id;for(const s of["p1","p2","p3","p4","m1","m2","m3"])$(s).hidden=s!==id;$("bk").hidden=!hist.length||id==="p4";err("");const f=$(id).querySelector("input:not([type=checkbox]):not([type=radio])");if(f&&f.offsetParent)f.focus();}
 $("bk").onclick=()=>{const p=hist.pop();if(p){cur="";go(p,false);}};
 
@@ -139,6 +150,7 @@ function prepDetail(){
   $("modB").hidden=!(modo===4||modo===5);                 // D-Star / M17
   $("tgB").hidden=!(modo===2||modo===3);                  // P25 / NXDN
   $("nxB").hidden=modo!==3;                                // NXDN ID
+  if(modo===3&&!$("dnx").value)lookupId("nxdn",oCall()).then(v=>{if(v&&!$("dnx").value)$("dnx").value=v;});      // autocompletar NXDN ID por indicativo
   if(!dmr&&!$("dh").value){$("dpt").value=({1:42000,2:41000,3:41400,4:30051,5:17000}[modo])||"";}
   if(!$("dsf").value)$("dsf").value=50+Math.floor(Math.random()*49);
 }

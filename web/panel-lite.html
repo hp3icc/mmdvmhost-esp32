@@ -129,8 +129,10 @@ const Nombres = (() => {
   function clave(id, modo) {
     id = String(id ?? '').trim(); modo = String(modo ?? '').toUpperCase();
     if (modo.startsWith('NXDN')) return /^[1-9]\d{0,4}$/.test(id) ? 'nxdn:' + id : null;
-    if (!modo.startsWith('DMR') && !modo.startsWith('P25')) return null;
-    return /^[1-9]\d{6}(\d{2})?$/.test(id) ? 'dmr:' + id.slice(0, 7) : null;
+    if (modo.startsWith('DMR') || modo.startsWith('P25')) return /^[1-9]\d{6}(\d{2})?$/.test(id) ? 'dmr:' + id.slice(0, 7) : null;
+    // YSF, D-Star y M17 traen indicativo, a veces con sufijo (HP3ICC-D32, HP3BSM/500): nombre por indicativo base.
+    const cs = id.split(/[\s\/-]/)[0].toUpperCase();
+    return /^[A-Z0-9]{1,3}\d[A-Z]{1,4}$/.test(cs) ? 'call:' + cs : null;
   }
   function guardar(k, callsign, name) { cache.delete(k); cache.set(k, [Date.now(), callsign, name]); while (cache.size > MAX) cache.delete(cache.keys().next().value); }
   function programar(ms) { if (!timer) timer = setTimeout(pedir, ms); }
@@ -138,13 +140,16 @@ const Nombres = (() => {
     timer = 0; if (ocupado || !cfg.on || !cola.size) return;
     if (Date.now() < espera) return programar(espera - Date.now());
     ocupado = true;
-    const tipo = [...cola][0].split(':')[0];
-    const lote = [...cola].filter(k => k.startsWith(tipo + ':')).slice(0, LOTE);
+    const tipo = [...cola][0].split(':')[0], esCall = tipo === 'call';
+    const lote = [...cola].filter(k => k.startsWith(tipo + ':')).slice(0, esCall ? 1 : LOTE);      // por indicativo se consulta de uno en uno
     try {
-      const r = await fetch(`${cfg.api}/${tipo}/user/?lite=1&id=${lote.map(k => k.split(':')[1]).join(',')}`, { signal: AbortSignal.timeout(8000) });
+      const url = esCall ? `${cfg.api}/dmr/user/?lite=1&callsign=${encodeURIComponent(lote[0].split(':')[1])}`
+                         : `${cfg.api}/${tipo}/user/?lite=1&id=${lote.map(k => k.split(':')[1]).join(',')}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (!r.ok && r.status !== 404) throw Error(r.status);
-      const hallados = new Map((await r.json()).results.map(u => [`${tipo}:${u.id}`, u]));
-      for (const k of lote) { const u = hallados.get(k); guardar(k, u ? u.callsign : '', u ? u.fname || '' : ''); cola.delete(k); }
+      const res = (await r.json()).results || [];
+      const hallados = new Map(esCall ? (res[0] ? [[lote[0], res[0]]] : []) : res.map(u => [`${tipo}:${u.id}`, u]));
+      for (const k of lote) { const u = hallados.get(k); guardar(k, u ? (u.callsign || k.split(':')[1]) : '', u ? u.fname || '' : ''); cola.delete(k); }
       fallos = 0;
       try { localStorage.setItem(KEY, JSON.stringify([...cache])); } catch (e) {}
       if (hallados.size && api.onChange) api.onChange();
@@ -189,9 +194,9 @@ function table(id, rows) {
   t('cols').forEach(h => head.append(el('th', h)));
   $(id).replaceChildren(head, ...rows.map(r => {
     const tr = el('tr');
-    const u = Nombres.get(r.from, r.mode);      // callsign/nombre del mirror (si no hay Talker Alias)
+    const u = Nombres.get(r.from, r.mode), numId = /^\d+$/.test(r.from);      // numerico: DMR/P25/NXDN; indicativo: YSF/D-Star/M17
     tr.append(el('td', new Date(r.time * 1000).toLocaleTimeString(lang)),
-      el('td', r.mode + (r.slot ? ' TS' + r.slot : '')), station(u ? u.callsign : r.from, u ? r.from : null), el('td', r.name || (u ? u.name : '')),
+      el('td', r.mode + (r.slot ? ' TS' + r.slot : '')), station(numId && u ? u.callsign : r.from, numId && u ? r.from : null), el('td', r.name || (u ? u.name : '')),
       el('td', target(r)), el('td', origin(r.src)),
       el('td', r.active ? t('onair') : val(r.secs, ' s')),
       el('td', val(r.loss, '%')), el('td', val(r.ber, '%')), el('td', val(r.rssi, ' dBm')));
@@ -257,7 +262,7 @@ function render(d) {
     const rpt = sfr(s, d.firmware, live);
     $('status').textContent = live.length ? (live[0].src === 'RF' ? (rpt ? t('rptg') : t('rxing')) : t('txing')) + ' ' + live[0].mode : t('ready');
     // Con modem duplex, cada slot de DMR en su linea: TS1 arriba y TS2 abajo
-    const line = r => { const u = Nombres.get(r.from, r.mode); const cs = u ? u.callsign : r.from; const nm = r.name || (u ? u.name : ''); return `${cs}${nm ? ' · ' + nm : ''} → ${target(r)} (${r.mode}${r.slot ? ' TS' + r.slot : ''}, ${origin(r.src)})`; };
+    const line = r => { const u = Nombres.get(r.from, r.mode); const cs = (/^\d+$/.test(r.from) && u) ? u.callsign : r.from; const nm = r.name || (u ? u.name : ''); return `${cs}${nm ? ' · ' + nm : ''} → ${target(r)} (${r.mode}${r.slot ? ' TS' + r.slot : ''}, ${origin(r.src)})`; };
     const slotted = r => r.mode === 'DMR' && r.slot;
     $('air').textContent = !live.length ? t('wait') : !(s.duplex && live.some(slotted)) ? live.map(line).join(' | ')
       : ['1', '2'].map(n => live.filter(r => slotted(r) && r.slot === n).map(line).join(' | ') || `TS${n} · —`).concat(live.filter(r => !slotted(r)).map(line)).join('\n');
