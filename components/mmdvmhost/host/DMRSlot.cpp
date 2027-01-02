@@ -1314,6 +1314,9 @@ void CDMRSlot::writeNetwork(const CDMRData& dmrData)
 		// We've received the voice header and terminator haven't we?
 		m_netFrames += 2U;
 		LogMessage("DMR Slot %u, received network end of voice transmission from %s to %s%s, %.1f seconds, %u%% packet loss, BER: %.1f%%", m_slotNo, src.c_str(), flco == FLCO::GROUP ? "TG " : "", dst.c_str(), float(m_netFrames) / 16.667F, (m_netLost * 100U) / m_netFrames, float(m_netErrs * 100U) / float(m_netBits));
+#if CONFIG_MMDVM_LITE
+		m_display->writeDMRLoss(m_slotNo, m_netFrames ? float(m_netLost * 100U) / float(m_netFrames) : 0.0F);
+#endif
 		m_display->writeDMRTA(m_slotNo, nullptr, " ");
 		writeEndNet();
 	} else if (dataType == DT_DATA_HEADER) {

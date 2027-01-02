@@ -19,6 +19,7 @@
 #if !defined(DISPLAY_H)
 #define	DISPLAY_H
 
+#include "sdkconfig.h"
 #include "Timer.h"
 #include "UserDBentry.h"
 #include "Modem.h"
@@ -53,6 +54,9 @@ public:
 	void writeDMR(unsigned int slotNo, const CUserDBentry& src, bool group, const std::string& dst, const char* type);
 	void writeDMRRSSI(unsigned int slotNo, unsigned char rssi);
 	void writeDMRBER(unsigned int slotNo, float ber);
+#if CONFIG_MMDVM_LITE
+	void writeDMRLoss(unsigned int slotNo, float loss);      // lite: pérdida de red al panel
+#endif
 	void writeDMRTA(unsigned int slotNo, const unsigned char* talkerAlias, const char* type);
 	void clearDMR(unsigned int slotNo);
 
@@ -105,6 +109,9 @@ protected:
 	virtual void writeDMRRSSIInt(unsigned int slotNo, unsigned char rssi);
 	virtual void writeDMRTAInt(unsigned int slotNo, const unsigned char* talkerAlias, const char* type);
 	virtual void writeDMRBERInt(unsigned int slotNo, float ber);
+#if CONFIG_MMDVM_LITE
+	virtual void writeDMRLossInt(unsigned int slotNo, float loss);
+#endif
 	virtual void clearDMRInt(unsigned int slotNo) = 0;
 
 	virtual void writeFusionInt(const char* source, const char* dest, unsigned char dgid, const char* type, const char* origin) = 0;

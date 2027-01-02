@@ -2,7 +2,7 @@
 #include <string>
 #include <functional>
 // Lo que el panel enseña de la actividad del hotspot.
-struct Activity { char mode[8]; char src[40]; char dst[24]; char ta[40]; char origin[4]; unsigned slot; bool active; float ber; int rssi; unsigned startS; unsigned durS; };
+struct Activity { char mode[8]; char src[40]; char dst[24]; char ta[40]; char origin[4]; unsigned slot; bool active; float ber; int rssi; unsigned startS; unsigned durS; float loss; };
 void activitySnapshot(std::function<void(const Activity&)> cb);   // de más nueva a más vieja
 const char* nameLookup(const char* id);                          // nombre recordado del TA; usar dentro de activitySnapshot
 void oledInit();                                                  // OLED I2C opcional (lite): autodetecta 0x3C y muestra actividad

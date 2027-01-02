@@ -219,6 +219,13 @@ void CDisplay::writeDMRBER(unsigned int slotNo, float ber)
 	writeDMRBERInt(slotNo, ber);
 }
 
+#if CONFIG_MMDVM_LITE
+void CDisplay::writeDMRLoss(unsigned int slotNo, float loss)
+{
+	writeDMRLossInt(slotNo, loss);
+}
+#endif
+
 void CDisplay::clearDMR(unsigned int slotNo)
 {
 	if (slotNo == 1U) {
@@ -513,6 +520,12 @@ void CDisplay::writeDMRTAInt(unsigned int slotNo, const unsigned char* talkerAli
 void CDisplay::writeDMRBERInt(unsigned int slotNo, float ber)
 {
 }
+
+#if CONFIG_MMDVM_LITE
+void CDisplay::writeDMRLossInt(unsigned int slotNo, float loss)
+{
+}
+#endif
 
 void CDisplay::writeFusionRSSIInt(unsigned char rssi)
 {

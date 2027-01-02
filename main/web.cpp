@@ -68,7 +68,7 @@ static void buildState(std::string& o) {
 		std::string call, name; bool known = !a.ta[0] && nameGet(a.src, !strcmp(a.mode, "NXDN"), call, name);      // con Talker Alias no se pregunta
 		o += ",\"from\":"; js(o, known ? call.c_str() : a.src); if (known) { o += ",\"id\":"; js(o, a.src); } o += ",\"to\":"; js(o, a.dst); if (known || a.ta[0]) { o += ",\"name\":"; js(o, known ? name.c_str() : a.ta); }
 #endif
-		if (a.active) o += ",\"active\":true"; else { snprintf(n, sizeof n, ",\"active\":false,\"secs\":%u,\"ber\":%.1f", a.durS, a.ber); o += n; } if (a.rssi) o += ",\"rssi\":" + std::to_string(a.rssi); o += '}'; });
+		if (a.active) o += ",\"active\":true"; else { snprintf(n, sizeof n, ",\"active\":false,\"secs\":%u,\"ber\":%.1f", a.durS, a.ber); o += n; if (a.origin[0] != 'R') { snprintf(n, sizeof n, ",\"loss\":%.0f", a.loss); o += n; } } if (a.rssi) o += ",\"rssi\":" + std::to_string(a.rssi); o += '}'; });
 	o += "]}";
 }
 // Envoltura para quien quiere una copia (panel full y /api.php puntual).
