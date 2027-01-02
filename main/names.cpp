@@ -23,6 +23,13 @@ static const unsigned MAX = 1024, WAIT = 16;
 static const uint32_t NX = 0x80000000u; static const char* FILE_ = "/data/nombres.bin";
 static Rec* s_r; static unsigned s_n, s_new; static uint32_t s_q[WAIT]; static unsigned s_qn; static bool s_run; static std::mutex s_m;
 static std::atomic<bool> s_on{true}; static std::atomic<unsigned> s_ver{0}; static int64_t s_saved, s_hold; static unsigned s_fails;
+#if CONFIG_MMDVM_LITE
+// Lite: los nombres los consulta el NAVEGADOR al mirror (API), no la placa. Aqui solo
+// se guarda la config (direccion + on) que el panel lee por api/sys y edita en Ajustes.
+static bool s_webOn = true; static char s_api[96] = "http://datafiles.2ham.link:8888/api";
+const char* namesApi() { return s_api; }
+bool namesWebOn() { return s_webOn; }
+#endif
 static int64_t secs() { return esp_timer_get_time() / 1000000; }
 unsigned namesVersion() { return s_ver; }
 // Sin comillas ni control, y sin partir una letra con acento por la mitad.
@@ -72,18 +79,32 @@ bool nameGet(const char* id, bool nxdn, std::string& call, std::string& name) {
 }
 void namesInit() {
 #if CONFIG_MMDVM_LITE
-	// ESP32 clasico: sin traduccion de ID->indicativo por radioid.net. Ese lookup abre TLS
-	// (pico de ~30-40 KB de RAM en el core 0) por cada ID nuevo y, con DMR activo, fragmenta
-	// el heap hasta que el JSON del panel no puede crecer (bad_alloc -> reinicio). El nombre lo
-	// aporta el Talker Alias que llega por el aire. Al dejar s_r en null, nameGet() ya devuelve false.
+	// ESP32 clasico: sin traduccion de ID->indicativo por radioid.net en la placa. Ese lookup abre
+	// TLS (pico de ~30-40 KB de RAM en el core 0) por cada ID y, con DMR activo, fragmenta el heap
+	// hasta reiniciar. En su lugar, el NAVEGADOR consulta el mirror (API). Aqui solo cargamos la
+	// config. s_r queda en null, asi nameGet() devuelve false (sin consultas desde la placa).
+	nvs_handle_t h; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { uint8_t v = 1; if (nvs_get_u8(h, "nameson", &v) == ESP_OK) s_webOn = v != 0; size_t l = sizeof s_api; nvs_get_str(h, "namesapi", s_api, &l); nvs_close(h); }
 	s_on = false; return;
 #endif
 	s_r = (Rec*)heap_caps_calloc(MAX, sizeof(Rec), MMDVM_CAP); if (!s_r) return; nvs_handle_t h; uint8_t v = 1; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { nvs_get_u8(h, "names", &v); nvs_close(h); } s_on = v != 0;
 	if (FILE* f = fopen(FILE_, "rb")) { s_n = fread(s_r, sizeof(Rec), MAX, f); fclose(f); for (unsigned i = 0; i < s_n; i++) s_r[i].call[11] = s_r[i].name[23] = 0; }
 }
+#if CONFIG_MMDVM_LITE
+static esp_err_t get(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; char b[160]; snprintf(b, sizeof b, "{\"on\":%s,\"api\":\"%s\"}", s_webOn ? "true" : "false", s_api); httpd_resp_set_type(r, "application/json"); return httpd_resp_sendstr(r, b); }
+static esp_err_t set(httpd_req_t* r) {
+	if (!netAuth(r)) return ESP_OK; char buf[256]; if (r->content_len >= sizeof buf) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "largo"); int n = 0; while (n < (int)r->content_len) { int k = httpd_req_recv(r, buf + n, r->content_len - n); if (k <= 0) return ESP_FAIL; n += k; } buf[n] = 0;
+	cJSON* j = cJSON_Parse(buf); if (!j) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "json");
+	const cJSON* on = cJSON_GetObjectItem(j, "on"); const char* api = cJSON_GetStringValue(cJSON_GetObjectItem(j, "api"));
+	bool newOn = cJSON_IsBool(on) ? cJSON_IsTrue(on) : s_webOn; char newApi[96]; put(newApi, sizeof newApi, api ? api : s_api);
+	if (api && strncmp(newApi, "http://", 7) && strncmp(newApi, "https://", 8)) { cJSON_Delete(j); return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "La direccion debe empezar por http:// o https://"); }
+	nvs_handle_t h; esp_err_t e = nvs_open(netNs(), NVS_READWRITE, &h); if (e == ESP_OK) { e = nvs_set_u8(h, "nameson", newOn); if (e == ESP_OK) e = nvs_set_str(h, "namesapi", newApi); if (e == ESP_OK) e = nvs_commit(h); nvs_close(h); }
+	cJSON_Delete(j); if (e != ESP_OK) return httpd_resp_send_500(r); s_webOn = newOn; strlcpy(s_api, newApi, sizeof s_api); return httpd_resp_sendstr(r, "ok");
+}
+#else
 static esp_err_t get(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; unsigned n = 0; if (s_r) { std::lock_guard<std::mutex> l(s_m); for (unsigned i = 0; i < s_n && i < MAX; i++) n += s_r[i].call[0] != 0; } char b[48]; snprintf(b, sizeof b, "{\"on\":%s,\"n\":%u}", s_on ? "true" : "false", n); httpd_resp_set_type(r, "application/json"); return httpd_resp_sendstr(r, b); }
 static esp_err_t set(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK; char c; if (r->content_len != 1 || httpd_req_recv(r, &c, 1) != 1 || (c != '0' && c != '1')) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Datos no validos");
 	nvs_handle_t h; esp_err_t e = nvs_open(netNs(), NVS_READWRITE, &h); if (e == ESP_OK) { e = nvs_set_u8(h, "names", c == '1'); if (e == ESP_OK) e = nvs_commit(h); nvs_close(h); } if (e != ESP_OK) return httpd_resp_send_500(r); s_on = c == '1'; s_ver++; return httpd_resp_sendstr(r, "ok");
 }
+#endif
 void namesRegister(httpd_handle_t h) { const httpd_uri_t u[] = {{"/api/names", HTTP_GET, get, nullptr}, {"/api/names", HTTP_POST, set, nullptr}}; for (auto& x : u) httpd_register_uri_handler(h, &x); }

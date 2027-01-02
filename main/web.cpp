@@ -129,13 +129,21 @@ static esp_err_t stat(httpd_req_t* r) {
 #endif
 	httpd_resp_set_type(r, "application/json"); httpd_resp_set_hdr(r, "Cache-Control", "no-store"); return httpd_resp_send(r, s.data(), s.size()); }
 extern int g_cpu[2];
-static esp_err_t sys(httpd_req_t* r) { char b[300];
+static esp_err_t sys(httpd_req_t* r) { char b[400];
 #ifdef CONFIG_SPIRAM_MODE_OCT
 	const char* hw = "-r8";
 #else
 	const char* hw = "";
 #endif
-	int n = snprintf(b, sizeof b, "{\"app\":\"%s\",\"hw\":\"%s\",\"up\":%u,\"reset\":%d,\"heap\":%u,\"min\":%u,\"psram\":%u,\"cpu\":[%d,%d],\"part\":\"%s\"}", esp_app_get_description()->version, hw, unsigned(esp_timer_get_time() / 1000000), esp_reset_reason(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), g_cpu[0], g_cpu[1], esp_ota_get_running_partition()->label); httpd_resp_set_type(r, "application/json"); return httpd_resp_send(r, b, n); }
+	int n = snprintf(b, sizeof b, "{\"app\":\"%s\",\"hw\":\"%s\",\"up\":%u,\"reset\":%d,\"heap\":%u,\"min\":%u,\"psram\":%u,\"cpu\":[%d,%d],\"part\":\"%s\""
+#if CONFIG_MMDVM_LITE
+		",\"namesApi\":\"%s\",\"namesOn\":%s"
+#endif
+		"}", esp_app_get_description()->version, hw, unsigned(esp_timer_get_time() / 1000000), esp_reset_reason(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), g_cpu[0], g_cpu[1], esp_ota_get_running_partition()->label
+#if CONFIG_MMDVM_LITE
+		, namesApi(), namesWebOn() ? "true" : "false"
+#endif
+		); httpd_resp_set_type(r, "application/json"); return httpd_resp_send(r, b, n); }
 static esp_err_t logs(httpd_req_t* r) { if (!netAuth(r)) return ESP_OK; std::string s; logSnapshot(s); httpd_resp_set_type(r, "text/plain; charset=utf-8"); return httpd_resp_send(r, s.data(), s.size()); }
 static esp_err_t update(httpd_req_t* r) {
 	if (!netAuth(r)) return ESP_OK;

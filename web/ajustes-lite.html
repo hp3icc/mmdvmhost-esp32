@@ -40,6 +40,11 @@
 
 <section><h2>Clave del panel</h2><p style="margin:.2rem 0;color:#b9c0e6">Usuario: admin. Protege solo estos ajustes; el AP y el panel quedan abiertos.</p><form id="kf"><label for="k1">Clave nueva</label><input id="k1" type="password" required minlength="8" maxlength="63" pattern="[!-~]+" autocomplete="new-password"><label for="k2">Repítela</label><input id="k2" type="password" required autocomplete="new-password"><button>Cambiar clave</button></form><div id="ke" role="alert"></div></section>
 
+<section><h2>Nombres (desde el navegador)</h2><p style="margin:.2rem 0;color:#b9c0e6">El navegador consulta indicativo y nombre por ID a la API. El Talker Alias, si llega, tiene prioridad. La placa no descarga listas.</p>
+<label class="ck"><input type="checkbox" id="nmon">Activar consulta de nombres</label>
+<label for="nmapi">Dirección de la API</label><input id="nmapi" autocapitalize="off" autocomplete="off" placeholder="http://...">
+<button type="button" id="nmsave">Guardar</button><div id="nme" role="status"></div></section>
+
 <section id="oledSec" hidden><h2>Pantalla OLED</h2><p style="margin:.2rem 0;color:#b9c0e6">En espera se atenúa sola al mínimo.</p>
 <label>Brillo</label><div style="display:flex;gap:.6rem;margin:.3rem 0 .6rem"><button type="button" id="obHi" class="s">Alto</button><button type="button" id="obMe" class="s">Medio</button></div>
 <label class="ck"><input type="checkbox" id="oflip">Girar 180°</label><div id="oe" role="status"></div></section>
@@ -67,7 +72,13 @@ $("out").onclick=()=>{sessionStorage.removeItem("mmpw");location.href="/";};
 // si ya hay clave guardada, entrar directo
 if(pw)enter().then(r=>{if(r){$("login").hidden=true;$("app").hidden=false;start(r);}else{pw="";sessionStorage.removeItem("mmpw");}}).catch(()=>{});
 
-function start(modemResp){loadModo(modemResp);loadWifi();loadSys();loadOled();}
+function start(modemResp){loadModo(modemResp);loadWifi();loadSys();loadOled();loadNames();}
+
+// ---- Nombres (API consultada por el navegador) ----
+async function loadNames(){try{const d=await(await fetch("/api/names",{headers:H()})).json();
+  $("nmon").checked=!!d.on;$("nmapi").value=d.api||"";
+  $("nmsave").onclick=async()=>{$("nme").textContent="";try{await post("/api/names",{on:$("nmon").checked,api:$("nmapi").value.trim()});$("nme").className="ok";$("nme").textContent="Guardado";}catch(e){$("nme").className="err";$("nme").textContent=(e&&e.message)||"No se pudo guardar";}};
+}catch(e){}}
 
 // ---- OLED (brillo/giro); solo si hay pantalla ----
 const OLED_HI=255,OLED_ME=120;      // brillo alto / medio (estilo Zum-AMBE); atenuado = mínimo en firmware
