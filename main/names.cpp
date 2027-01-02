@@ -83,7 +83,7 @@ void namesInit() {
 	// TLS (pico de ~30-40 KB de RAM en el core 0) por cada ID y, con DMR activo, fragmenta el heap
 	// hasta reiniciar. En su lugar, el NAVEGADOR consulta el mirror (API). Aqui solo cargamos la
 	// config. s_r queda en null, asi nameGet() devuelve false (sin consultas desde la placa).
-	nvs_handle_t h; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { uint8_t v = 1; if (nvs_get_u8(h, "nameson", &v) == ESP_OK) s_webOn = v != 0; size_t l = sizeof s_api; nvs_get_str(h, "namesapi", s_api, &l); nvs_close(h); }
+	{ nvs_handle_t h; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { uint8_t v = 1; if (nvs_get_u8(h, "nameson", &v) == ESP_OK) s_webOn = v != 0; size_t l = sizeof s_api; nvs_get_str(h, "namesapi", s_api, &l); nvs_close(h); } }
 	s_on = false; return;
 #endif
 	s_r = (Rec*)heap_caps_calloc(MAX, sizeof(Rec), MMDVM_CAP); if (!s_r) return; nvs_handle_t h; uint8_t v = 1; if (nvs_open(netNs(), NVS_READONLY, &h) == ESP_OK) { nvs_get_u8(h, "names", &v); nvs_close(h); } s_on = v != 0;
