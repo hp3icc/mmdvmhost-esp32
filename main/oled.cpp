@@ -105,6 +105,7 @@ static void draw() {
 	static unsigned s_lastVer = 0;
 	int64_t now = esp_timer_get_time();
 	unsigned v = activityVersion(); if (act || v != s_lastVer) { s_lastVer = v; s_lastAct = now; }
+	if (netApOn()) s_lastAct = now;      // en modo AP no se apaga: el principiante ve si ya conecto a la WiFi
 	bool idle = now - s_lastAct > 30000000;
 	if (idle) { if (!s_off) { cmd(0xAE); s_off = true; } return; }      // pantalla apagada: no hace falta redibujar
 	if (s_off) { cmd(0xAF); s_off = false; s_curBri = -1; }             // despierta
