@@ -143,6 +143,25 @@ Son tres cables de señal y la alimentación. TX va siempre con RX, cruzados:
 - Comprueba en la documentación de tu módem qué tensión necesita antes de darle corriente.
 - Conecta la antena antes de encenderlo.
 
+#### Versión lite (ESP32 DevKit v1 / DOIT ESP32 DevKit V1)
+
+> **Solo para el firmware lite** sobre ESP32 clásico (placa **ESP32 DevKit v1**, también llamada **DOIT ESP32 DevKit V1**, con módulo ESP-WROOM-32). Los pines **no son los mismos que en el S3**. Esta tabla es el cableado tal cual se conecta la placa al conector GPIO (tipo Raspberry Pi) del MMDVM:
+
+| Conector MMDVM (pin Raspberry Pi) | Señal | ESP32 DevKit v1 | Función |
+|---|---|---|---|
+| Pin 2 | 5 V | **VIN** | Alimentación 5 V |
+| Pin 1 | 3.3 V | **3V3** | 3,3 V (ver nota) |
+| Pin 6 | GND | **GND** | Masa común (imprescindible) |
+| Pin 3 | GPIO2 / SDA | **GPIO21** | I2C del OLED (datos) |
+| Pin 5 | GPIO3 / SCL | **GPIO22** | I2C del OLED (reloj) |
+| Pin 8 | GPIO14 / UART TX | **GPIO17 (TX)** | Host → módem |
+| Pin 10 | GPIO15 / UART RX | **GPIO16 (RX)** | Módem → host |
+
+- **Alimentación:** con el pin 2 (5 V) a **VIN** el ESP32 se alimenta desde el hat; en ese caso **no conectes a la vez el USB** a otra fuente. El pin 1 (3,3 V) a **3V3** hace que el ESP32 **entregue** 3,3 V al módem (suficiente para un ADF7021). Si el ESP32 se reinicia por consumo, alimenta el 3,3 V del hat desde una fuente aparte y comparte solo el **GND**.
+- **UART sin cruzar:** como el ESP32 ocupa el lugar del host, va directo: **TX(17) → pin 8** y **RX(16) → pin 10**.
+- **OLED I2C** (opcional): **SDA pin 3 → GPIO21**, **SCL pin 5 → GPIO22**. Se autodetecta en 0x3C/0x3D; si no hay pantalla, arranca igual.
+- Estos son los valores por defecto del firmware lite. Si cambias los pines del módem en **Ajustes**, ajusta las filas del pin 8 y 10 a los GPIO que hayas puesto.
+
 Después, en **Ajustes, Módem de radio**, marca que tienes un módem y pon la frecuencia (una permitida en tu país) y el código de color. En "Ajuste fino y pines" están la corrección de frecuencia, la potencia y los pines, por si prefieres otros. Al guardar, la placa se reinicia y ahí mismo verás si el módem contesta.
 
 Cómo funciona:
