@@ -25,8 +25,9 @@ static esp_err_t get(httpd_req_t* r) {
 	std::vector<uint8_t> v(MAXVAL), t(MAXVAL * 4 / 3 + 8); nvs_iterator_t it = nullptr; bool ok = true;
 	for (esp_err_t e = nvs_entry_find(NVS_DEFAULT_PART_NAME, netNs(), NVS_TYPE_ANY, &it); e == ESP_OK; e = nvs_entry_next(&it)) {
 		nvs_entry_info_t i; nvs_entry_info(it, &i); if (own(i.key) || msgs(i.key)) continue;
-		cJSON* o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "k", i.key); size_t l = MAXVAL; uint8_t b = 0; int32_t s = 0; uint32_t u = 0; const char* ty = nullptr;
+		cJSON* o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "k", i.key); size_t l = MAXVAL; uint8_t b = 0; uint16_t w = 0; int32_t s = 0; uint32_t u = 0; const char* ty = nullptr;
 		if (i.type == NVS_TYPE_U8 && nvs_get_u8(h, i.key, &b) == ESP_OK) { ty = "u8"; cJSON_AddNumberToObject(o, "v", b); }
+		else if (i.type == NVS_TYPE_U16 && nvs_get_u16(h, i.key, &w) == ESP_OK) { ty = "u16"; cJSON_AddNumberToObject(o, "v", w); }
 		else if (i.type == NVS_TYPE_I32 && nvs_get_i32(h, i.key, &s) == ESP_OK) { ty = "i32"; cJSON_AddNumberToObject(o, "v", s); }
 		else if (i.type == NVS_TYPE_U32 && nvs_get_u32(h, i.key, &u) == ESP_OK) { ty = "u32"; cJSON_AddNumberToObject(o, "v", u); }
 		else if (i.type == NVS_TYPE_STR && nvs_get_str(h, i.key, (char*)v.data(), &l) == ESP_OK) { ty = "str"; cJSON_AddStringToObject(o, "v", (char*)v.data()); }
@@ -47,6 +48,7 @@ static bool entry(const cJSON* o, nvs_handle_t h) {
 	if (msgs(k)) return true;      // las copias anteriores los traian: se saltan
 	const char* s = cJSON_GetStringValue(v); const double d = cJSON_IsNumber(v) ? v->valuedouble : 0;
 	if (!strcmp(t, "u8")) return cJSON_IsNumber(v) && d >= 0 && d <= 255 && (!h || nvs_set_u8(h, k, uint8_t(d)) == ESP_OK);
+	if (!strcmp(t, "u16")) return cJSON_IsNumber(v) && d >= 0 && d <= 65535 && (!h || nvs_set_u16(h, k, uint16_t(d)) == ESP_OK);
 	if (!strcmp(t, "i32")) return cJSON_IsNumber(v) && d >= INT32_MIN && d <= INT32_MAX && (!h || nvs_set_i32(h, k, int32_t(d)) == ESP_OK);
 	if (!strcmp(t, "u32")) return cJSON_IsNumber(v) && d >= 0 && d <= UINT32_MAX && (!h || nvs_set_u32(h, k, uint32_t(d)) == ESP_OK);
 	if (!s || strlen(s) > MAXVAL * 4 / 3 + 4) return false;
